@@ -362,11 +362,22 @@
   /* rerank table */
   .rerank-grid{
     display:grid;
-    grid-template-columns:90px 1fr 1fr 1fr 50px;
-    gap:8px 12px;
+    grid-template-columns:64px 78px 78px 92px 62px 56px;
+    gap:8px 10px;
     font-family:'IBM Plex Mono', monospace;
     font-size:12px;
+    min-width:470px;
   }
+  .absent{ color:var(--danger); opacity:.75; }
+  .idf-row{
+    display:grid; grid-template-columns:1fr 60px 1fr;
+    gap:8px 12px; font-family:'IBM Plex Mono', monospace; font-size:11.5px;
+    padding:5px 0; border-bottom:1px solid var(--border);
+  }
+  .idf-row:last-child{ border-bottom:none; }
+  .idf-row .term{ color:var(--text); }
+  .idf-row .w{ text-align:right; color:var(--algo); }
+  .idf-row .note{ color:var(--muted); }
   .rerank-grid .head{ color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.06em; padding-bottom:6px; border-bottom:1px solid var(--border); margin-bottom:4px;}
   .arrow-up{ color:var(--neutral); }
   .arrow-down{ color:var(--danger); }
@@ -541,7 +552,7 @@
     <a class="homelink" href="index.html">← All simulators</a>
     <div class="eyebrow">RAG · Retrieval</div>
     <h1>Query &amp; Retrieval Simulator</h1>
-    <p>Type a question, run it through the pipeline, and watch each stage compute its output live — real cosine similarity, real keyword scoring, no black boxes. The documents were chunked and embedded ahead of time, and you can swap them for your own chunks from the chunking simulator.</p>
+    <p>Type a question, run it through the pipeline, and watch each stage compute its output live — real cosine similarity, real keyword scoring, no black boxes. The documents were chunked and embedded ahead of time, and you can swap them for your own chunks from the chunking simulator. Two searches run over every chunk — vector similarity and BM25 — and their results are merged.</p>
 
     <div class="disclaimer">
       <p><b>No LLM is called anywhere on this page.</b> There is no API key and no network request. That has one visible
@@ -585,10 +596,17 @@
       <button class="ghost-btn" id="resetBtn">Reset</button>
     </div>
     <div class="chips">
+      <span class="corpus-note" style="width:100%;margin-bottom:2px;">Questions — vector search does the work</span>
       <button class="chip" data-q="How does open banking let me share my data?">open banking data sharing</button>
       <button class="chip" data-q="How do lenders assess credit risk for people without credit history?">credit risk assessment</button>
-      <button class="chip" data-q="How is fraud detected on transactions?">fraud detection</button>
       <button class="chip" data-q="How fast can money move between bank accounts?">real-time payments</button>
+    </div>
+    <div class="chips">
+      <span class="corpus-note" style="width:100%;margin-bottom:2px;">Exact terms — watch BM25 carry the result at stage 04</span>
+      <button class="chip" data-q="KYC">KYC</button>
+      <button class="chip" data-q="instalments">instalments</button>
+      <button class="chip" data-q="multi-factor authentication">multi-factor authentication</button>
+      <button class="chip" data-q="Who won the 2019 grand final?">nothing in the corpus</button>
     </div>
   </div>
 
@@ -603,7 +621,7 @@
       <button class="node neutral" data-stage="query" disabled><span class="core"></span><span class="label">01<br>Query</span></button>
       <button class="node ai" data-stage="embed" disabled><span class="core"></span><span class="label">02<br>Embed</span></button>
       <button class="node algo" data-stage="search" disabled><span class="core"></span><span class="label">03<br>Vector Search</span></button>
-      <button class="node algo" data-stage="rerank" disabled><span class="core"></span><span class="label">04<br>Hybrid + Rerank</span></button>
+      <button class="node algo" data-stage="rerank" disabled><span class="core"></span><span class="label">04<br>BM25 + Fusion</span></button>
       <button class="node algo" data-stage="filter" disabled><span class="core"></span><span class="label">05<br>Metadata Filter</span></button>
       <button class="node neutral" data-stage="augment" disabled><span class="core"></span><span class="label">06<br>Augment</span></button>
       <button class="node ai" data-stage="generate" disabled><span class="core"></span><span class="label">07<br>Generate</span></button>
@@ -662,8 +680,8 @@
   const STAGE_META = {
     query:    { tag:"neutral", label:"Assembly", title:"01 · Raw query",           desc:"This is exactly what you typed. Nothing computational happens yet — it's just the raw input, tokenized for reference." },
     embed:    { tag:"ai",      label:"AI-driven", title:"02 · Query embedding",     desc:"The query is converted into a dense numeric vector. In production this is a trained transformer embedding model; here it's a simplified feature-hashing stand-in so the math stays real and visible." },
-    search:   { tag:"algo",    label:"Algorithmic", title:"03 · Vector similarity search", desc:"Cosine similarity is computed between the query vector and every document vector already sitting in the store. No model call — just arithmetic. At scale, this is sped up with ANN algorithms like HNSW." },
-    rerank:   { tag:"algo",    label:"Hybrid + rerank", title:"04 · Hybrid search & rerank", desc:"A keyword overlap score (BM25-style) is blended with the vector score to re-order the shortlist — this is what a cross-encoder reranker does in production, catching exact-term matches vector search alone can miss." },
+    search:   { tag:"algo",    label:"Algorithmic", title:"03 · Vector similarity search", desc:"Cosine similarity between the query vector and every document vector in the store. No model call — just arithmetic. This is one of two searches; it runs over the whole corpus, and BM25 runs over the whole corpus separately." },
+    rerank:   { tag:"algo",    label:"Algorithmic", title:"04 · BM25 and fusion", desc:"BM25 searches the same chunks by exact word match, weighting rare terms most. It runs over the entire corpus, not over the vector results — the point is to catch chunks vector search missed. The two ranked lists are then merged by position using Reciprocal Rank Fusion." },
     filter:   { tag:"algo",    label:"Algorithmic", title:"05 · Metadata filtering", desc:"Documents are filtered by category metadata before they're allowed into the prompt. Toggle categories below to see the shortlist change." },
     augment:  { tag:"neutral", label:"Assembly", title:"06 · Prompt augmentation", desc:"The surviving chunks and the original query are assembled into one prompt. No intelligence here — just string construction." },
     generate: { tag:"ai",      label:"AI-driven", title:"07 · Generation", desc:"The augmented prompt would be sent to an LLM. This box simulates that output by stitching the retrieved chunks together — clearly not a live model call." },
@@ -676,9 +694,13 @@
     query: "",
     computed: false,
     queryVec: null,
-    docScores: [],      // [{...doc, vecScore}]
+    docScores: [],      // [{...doc, vecScore}] — full corpus, vector order
     topK: [],           // top 5 by vector score
-    reranked: [],        // top 3 after hybrid rerank, with keywordScore/combined
+    bmRanked: [],       // full corpus, BM25 order (zero-scoring chunks dropped)
+    fused: [],          // full corpus after RRF, with vecRank / bmRank / rrf
+    qTerms: [],         // query content terms, used for the IDF table
+    bmIndex: null,
+    reranked: [],       // top 3 after fusion — what reaches the prompt
     activeCats: new Set(CATS),
     currentStage: null
   };
@@ -706,29 +728,57 @@
     for(let i=0;i<a.length;i++) dot += a[i]*b[i];
     return dot;
   }
-  // Stopwords carry no retrieval signal. A real BM25 handles this with IDF — rare terms
-  // score, common ones do not. Without it, words like "the" and "have" in an off-topic
-  // question create a phantom keyword match and drown the terms that actually matter.
+  // Stopwords carry no retrieval signal, so they are stripped before BM25 sees them.
+  // BM25 would down-weight them anyway through IDF — a word in every chunk scores near
+  // zero — but removing them up front keeps the IDF table on screen readable.
   const STOP = new Set(("a an the is are was were be been being do does did what which who whom whose "+
     "how why when where can could will would shall should may might must i me my we our you your it its "+
     "of to in on at for from by with about as and or if that this these those there here not no yes")
     .split(" "));
   function contentTokens(text){ return tokenize(text).filter(w => !STOP.has(w)); }
 
-  // Fraction of the query's distinct content terms that appear in the document.
-  // Deliberately NOT normalised against the best-scoring document: dividing by the max
-  // hands the best of a bad shortlist a perfect 1.00, which is exactly how an off-topic
-  // question ends up looking like a good match.
-  function keywordScore(query, docText){
-    const q = [...new Set(contentTokens(query))];
-    if(q.length === 0) return 0;
-    const d = new Set(contentTokens(docText));
-    let matches = 0;
-    q.forEach(t => { if(d.has(t)) matches++; });
-    return matches / q.length;
+  const DOC_VECS = DOCS.map(d => ({ ...d, vec: embed(d.text) }));
+
+  // ---------- BM25 ----------
+  // The real formula, not a simplified overlap count. The part that matters is IDF:
+  // the rarer a term is across the corpus, the more a match on it is worth. That is
+  // exactly the property embeddings do not have, and it is why hybrid search exists.
+  const BM25_K1 = 1.5, BM25_B = 0.75;
+
+  function buildBM25Index(corpus){
+    const docs = corpus.map(d => contentTokens(d.text));
+    const N = corpus.length || 1;
+    const avgdl = docs.reduce((s,t) => s + t.length, 0) / N;
+    const df = {};
+    docs.forEach(toks => new Set(toks).forEach(t => { df[t] = (df[t] || 0) + 1; }));
+    return { docs, N, avgdl, df };
   }
 
-  const DOC_VECS = DOCS.map(d => ({ ...d, vec: embed(d.text) }));
+  function idf(term, ix){
+    const n = ix.df[term] || 0;
+    return Math.log(1 + (ix.N - n + 0.5) / (n + 0.5));
+  }
+
+  function bm25Score(docIndex, qTerms, ix){
+    const toks = ix.docs[docIndex], len = toks.length;
+    const tf = {};
+    toks.forEach(t => { tf[t] = (tf[t] || 0) + 1; });
+    let score = 0;
+    qTerms.forEach(t => {
+      const freq = tf[t] || 0;
+      if(!freq) return;
+      score += idf(t, ix) * (freq * (BM25_K1 + 1)) /
+               (freq + BM25_K1 * (1 - BM25_B + BM25_B * len / ix.avgdl));
+    });
+    return score;
+  }
+
+  // ---------- Reciprocal Rank Fusion ----------
+  // Merges two ranked lists using position, not score. Cosine similarity runs 0-1 and
+  // BM25 is unbounded, so the two numbers are not comparable and adding them requires
+  // normalising — which is where subtle bugs live. Ranks avoid the problem entirely.
+  const RRF_K = 60;
+  function rrfPoints(rank){ return rank === null ? 0 : 1 / (RRF_K + rank); }
 
   // The corpus actually being searched. Starts as the built-in nine; can be replaced by
   // chunks pasted from the chunking simulator. DOCS / DOC_VECS stay untouched as the default.
@@ -739,26 +789,44 @@
   // ---------- compute pipeline ----------
   function computeAll(query){
     const queryVec = embed(query);
+    const ix = buildBM25Index(activeCorpus);
+    const qTerms = [...new Set(contentTokens(query))];
 
-    const docScores = activeCorpus.map(d => ({
-      ...d,
-      vecScore: Math.max(0, cosineSim(queryVec, d.vec))
-    })).sort((a,b) => b.vecScore - a.vecScore);
+    // Two searches. Both run over the ENTIRE corpus, independently of each other.
+    // Neither one feeds the other — that is what makes this hybrid rather than reranking.
+    const vecRanked = activeCorpus
+      .map(d => ({ ...d, vecScore: Math.max(0, cosineSim(queryVec, d.vec)) }))
+      .sort((a,b) => b.vecScore - a.vecScore);
 
-    const topK = docScores.slice(0, 5);
+    const bmRanked = activeCorpus
+      .map((d,i) => ({ ...d, bm25: bm25Score(i, qTerms, ix) }))
+      .filter(d => d.bm25 > 0)
+      .sort((a,b) => b.bm25 - a.bm25);
 
-    const reranked = topK.map(d => {
-      const kw = keywordScore(query, d.text);
-      const combined = 0.6 * d.vecScore + 0.4 * kw;
-      return { ...d, kwScore: kw, combined };
-    }).sort((a,b) => b.combined - a.combined).slice(0, 3);
+    // 1-based positions in each list; null means the chunk is absent from that list.
+    const vecRank = {}, bmRank = {};
+    vecRanked.forEach((d,i) => { vecRank[d.id] = i + 1; });
+    bmRanked.forEach((d,i)  => { bmRank[d.id]  = i + 1; });
 
-    // rank shift vs original vector-search order
-    reranked.forEach(r => {
-      const originalIdx = topK.findIndex(t => t.id === r.id);
-      const newIdx = reranked.indexOf(r);
-      r.shift = originalIdx - newIdx;
-    });
+    const fused = activeCorpus.map(d => {
+      const vr = vecRank[d.id] ?? null, br = bmRank[d.id] ?? null;
+      const vs = vecRanked.find(x => x.id === d.id).vecScore;
+      const bs = (bmRanked.find(x => x.id === d.id) || {}).bm25 || 0;
+      return { ...d, vecScore:vs, bm25:bs, vecRank:vr, bmRank:br,
+               rrf: rrfPoints(vr) + rrfPoints(br) };
+    }).sort((a,b) => b.rrf - a.rrf);
+
+    fused.forEach((d,i) => { d.fusedRank = i + 1; d.shift = d.vecRank - d.fusedRank; });
+
+    // docScores / topK keep their meaning for the vector-search stage.
+    const docScores = vecRanked;
+    const topK = vecRanked.slice(0, 5);
+    const reranked = fused.slice(0, 3);
+
+    state.bmRanked = bmRanked;
+    state.fused = fused;
+    state.qTerms = qTerms;
+    state.bmIndex = ix;
 
     state.query = query;
     state.queryVec = queryVec;
@@ -842,31 +910,72 @@
           </div>`;
       }).join("");
       viz.innerHTML = `
-        <div class="vec-caption" style="margin-bottom:10px;">Cosine similarity, query vs. all 9 stored vectors — top 5 (bright) pass through to reranking</div>
+        <div class="vec-caption" style="margin-bottom:10px;">Cosine similarity, query vs. every stored vector. Top 5 shown bright. This is only the first of two searches — BM25 runs over the same chunks separately in the next stage, and the two results are merged.</div>
         ${rows}
       `;
     }
 
     if(stageKey === "rerank"){
-      const rows = state.reranked.map(d => {
-        let arrowClass = "arrow-flat", arrowLabel = "—";
-        if(d.shift > 0){ arrowClass = "arrow-up"; arrowLabel = `↑${d.shift}`; }
-        if(d.shift < 0){ arrowClass = "arrow-down"; arrowLabel = `↓${Math.abs(d.shift)}`; }
+      const shown = state.fused.slice(0, 6);
+      const rows = shown.map(d => {
+        let ac = "arrow-flat", al = "—";
+        if(d.shift > 0){ ac = "arrow-up";   al = `↑${d.shift}`; }
+        if(d.shift < 0){ ac = "arrow-down"; al = `↓${Math.abs(d.shift)}`; }
+        const vr = d.vecRank === null ? '<span class="absent">—</span>' : "#" + d.vecRank;
+        const br = d.bmRank  === null ? '<span class="absent">not found</span>' : "#" + d.bmRank;
+        const inPrompt = d.fusedRank <= 3;
         return `
-          <div class="rerank-grid" style="margin-bottom:4px;">
-            <div>${d.id}</div>
-            <div>vec ${d.vecScore.toFixed(2)}</div>
-            <div>kw ${d.kwScore.toFixed(2)}</div>
-            <div>comb ${d.combined.toFixed(2)}</div>
-            <div class="${arrowClass}">${arrowLabel}</div>
+          <div class="rerank-grid" style="margin-bottom:4px;${inPrompt ? "" : "opacity:.45"}">
+            <div>${escapeHtml(d.id)}</div>
+            <div>${vr}</div>
+            <div>${br}</div>
+            <div>${d.rrf.toFixed(4)}</div>
+            <div>#${d.fusedRank}</div>
+            <div class="${ac}">${al}</div>
           </div>`;
       }).join("");
+
+      const idfRows = state.qTerms.map(t => {
+        const n = state.bmIndex.df[t] || 0;
+        const w = idf(t, state.bmIndex);
+        const note = n === 0 ? "in no chunk — contributes nothing"
+                   : n === 1 ? "in 1 chunk only — strongest possible signal"
+                   : `in ${n} of ${state.bmIndex.N} chunks`;
+        return `<div class="idf-row"><div class="term">${escapeHtml(t)}</div><div class="w">${w.toFixed(2)}</div><div class="note">${note}</div></div>`;
+      }).join("");
+
+      const rescued = state.fused.slice(0,3).filter(d => d.vecRank > 5 && d.bmRank !== null);
+
       viz.innerHTML = `
-        <div class="rerank-grid head">
-          <div>Doc</div><div>Vector</div><div>Keyword</div><div>Combined</div><div>Shift</div>
+        <div class="vec-caption" style="margin-bottom:10px;">
+          Two searches, both over all ${activeCorpus.length} chunks, neither feeding the other. Merged by position with
+          Reciprocal Rank Fusion: <b>1/(60 + vector rank) + 1/(60 + BM25 rank)</b>. Faded rows did not make the top 3.
         </div>
-        ${rows}
-        <div class="vec-caption" style="margin-top:14px;">Combined = 0.6 × vector score + 0.4 × keyword overlap, where keyword overlap is the share of the question's meaningful words found in the document. Stopwords like "the" and "how" are ignored, and the score is not scaled against the best match — otherwise the least bad result in a weak shortlist would score a perfect 1.00. Arrows show rank movement vs. vector-only order.</div>
+        <div style="overflow-x:auto">
+          <div class="rerank-grid head">
+            <div>Doc</div><div>Vector</div><div>BM25</div><div>RRF score</div><div>Fused</div><div>Shift</div>
+          </div>
+          ${rows}
+        </div>
+
+        <div class="vec-caption" style="margin:18px 0 6px;">why BM25 ranked them that way — IDF weight per query term</div>
+        ${idfRows || '<div class="vec-caption">No content terms in this query — BM25 has nothing to match on, so fusion falls back to the vector list alone.</div>'}
+
+        <div class="vec-caption" style="margin-top:14px;">
+          IDF is the whole point of BM25: <b>the rarer a term is across the corpus, the more a match on it is worth.</b>
+          A term appearing in one chunk out of nine is far more informative than one appearing in six. Embeddings have no
+          equivalent — a rare product code or acronym has a weak or arbitrary vector, which is exactly the case where
+          BM25 carries the result.
+        </div>
+
+        ${rescued.length ? `<div class="vec-caption" style="margin-top:12px;color:var(--neutral)">
+          Fusion rescued ${rescued.map(d=>escapeHtml(d.id)).join(", ")} — outside the vector top 5, but BM25 found it and
+          RRF pulled it into the prompt. Reranking the vector shortlist could never have done this: the chunk was never in
+          the shortlist to rerank.</div>` : ""}
+
+        ${state.bmRanked.length === 0 ? `<div class="vec-caption" style="margin-top:12px;color:var(--danger)">
+          BM25 matched nothing — no chunk contains any of the query's content words. Fusion contributes nothing here and
+          the vector ranking stands alone. This is the normal case for a paraphrased question.</div>` : ""}
       `;
     }
 

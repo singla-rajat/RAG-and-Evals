@@ -34,7 +34,8 @@ Paste any document, choose a splitting strategy, set chunk size and overlap, and
 Ask a question and step through all eight stages, from raw query to grounded answer.
 
 - The query is embedded and scored against every document, live
-- Hybrid search blends keyword overlap with vector score and shows the rank shift
+- True hybrid search — vector similarity and BM25 both run over the whole corpus, then merge by Reciprocal Rank Fusion. Search `KYC` and watch BM25 lift the right chunk from third place to first
+- An IDF table showing why BM25 ranked things the way it did: the rarer a term is across the corpus, the more a match on it is worth
 - Metadata filters you can toggle to watch the shortlist change
 - The assembled prompt, colour-coded into system, context, and question
 

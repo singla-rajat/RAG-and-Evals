@@ -268,7 +268,8 @@
       <p>Ask a question and step through all eight stages, from raw query to grounded answer, with real cosine similarity at every step.</p>
       <ul>
         <li><b>Live vector maths</b> — query embedded, scored against all nine documents</li>
-        <li><b>Hybrid search</b> blends keyword overlap with vector score and shows the rank shift</li>
+        <li><b>Search "KYC"</b> and watch BM25 rescue the chunk vector search ranked third</li>
+        <li><b>True hybrid search</b> — vector and BM25 both run over every chunk, then merge by Reciprocal Rank Fusion</li>
         <li><b>Metadata filtering</b> you can toggle to watch the shortlist change</li>
         <li><b>The assembled prompt</b>, colour-coded into system, context and question</li>
       </ul>
