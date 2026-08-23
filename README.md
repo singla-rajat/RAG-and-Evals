@@ -1,6 +1,6 @@
-# RAG and Evals — Interactive Simulators
+# RAG — Interactive Simulators
 
-Three browser-based simulators that show how Retrieval-Augmented Generation actually works: how documents get indexed, how a query retrieves against them, and how you measure whether any of it is working.
+Two browser-based simulators that show how Retrieval-Augmented Generation actually works: how documents get indexed into a vector store, and how a question retrieves against them.
 
 **▶ Live site: https://singla-rajat.github.io/RAG-and-Evals/**
 
@@ -16,7 +16,7 @@ These simulators run real arithmetic — genuine cosine similarity, genuine keyw
 
 ---
 
-## The three simulators
+## The two simulators
 
 ### 1. Chunking and Indexing
 [Open](https://singla-rajat.github.io/RAG-and-Evals/chunking-simulator.html)
@@ -38,16 +38,6 @@ Ask a question and step through all eight stages, from raw query to grounded ans
 - Metadata filters you can toggle to watch the shortlist change
 - The assembled prompt, colour-coded into system, context, and question
 
-### 3. Evals
-[Open](https://singla-rajat.github.io/RAG-and-Evals/evals-simulator.html)
-
-Ten labelled test cases, five scored criteria, a pass mark, and a critical-failure gate.
-
-- Two cases are unanswerable on purpose. With the threshold off, both get confidently answered.
-- Half the rubric needs no model at all — retrieval scoring is arithmetic, and it is free
-- Failure attribution names the stage that broke: indexing, retrieval, guardrail, or generation
-- A regression view against a saved baseline shows what a fix quietly broke
-
 ---
 
 ## Four things that are easy to get wrong
@@ -65,18 +55,17 @@ These are the corrections that changed how I think about the pipeline. Each one 
 
 ## How it is built
 
-Plain HTML, CSS, and JavaScript in four self-contained files. No framework, no dependencies beyond Google Fonts.
+Plain HTML, CSS, and JavaScript in three self-contained files. No framework, no dependencies beyond Google Fonts.
 
-Embeddings use **feature hashing** — a real technique, but far smaller and cruder than a transformer embedding model. It was chosen so the vector maths stays genuine and inspectable without an API key. All three simulators share the same `embed()` function, so numbers are comparable across them.
+Embeddings use **feature hashing** — a real technique, but far smaller and cruder than a transformer embedding model. It was chosen so the vector maths stays genuine and inspectable without an API key. Both simulators share the same `embed()` function, so numbers are comparable across them, and chunks produced by the first can be pasted straight into the second.
 
 Generation is templated, not a live model call, and is labelled as such wherever it appears.
 
 ## What this cannot show
 
-The evals simulator documents three limits of its own harness, and that section is the part worth reading:
+Both simulators state their own limits on the page rather than quietly faking things. The two that matter:
 
-1. **Groundedness cannot fail here.** The answer is stitched verbatim from retrieved chunks, so it is grounded by construction. Against a real LLM this is the criterion that catches invented figures.
-2. **The hybrid slider does not show the real case for vector search.** A 24-dimension feature hash matches tokens, not meaning. A transformer embedding behaves the opposite way on paraphrases.
-3. **Ten cases and nine documents** is enough to catch a regression, nowhere near enough to trust a pass rate.
+1. **There is no LLM call.** The final answer is stitched together from the retrieved chunks, not written. It will not be phrased to fit your question. What is real is everything before that — the chunks selected here are exactly the chunks a production system would put into the prompt.
+2. **A 24-dimension feature hash has no sense of meaning.** It matches tokens, not ideas, so it struggles when every chunk covers the same subject and shares the same vocabulary. A transformer embedding separates them. That gap is the difference between a toy embedder and a production one, and it is easier to see than to read about.
 
-A test suite that does not state its limits is not worth trusting.
+A demo that does not state its limits is not worth trusting.
