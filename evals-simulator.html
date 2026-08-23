@@ -42,6 +42,15 @@
 
   /* ---------- Header ---------- */
   header{ margin-bottom:32px; }
+  .homelink{
+    display:inline-block; margin-bottom:14px;
+    font-family:'IBM Plex Mono', monospace; font-size:12px;
+    color:var(--muted); text-decoration:none;
+    border:1px solid var(--border); border-radius:20px; padding:5px 12px;
+    transition:color .15s ease, border-color .15s ease;
+  }
+  .homelink:hover{ color:var(--text); border-color:var(--neutral); }
+  .homelink:focus-visible{ outline:2px solid var(--neutral); outline-offset:2px; }
   .eyebrow{
     font-family:'IBM Plex Mono', monospace;
     font-size:12px; letter-spacing:.14em; text-transform:uppercase;
@@ -217,7 +226,7 @@
 
   /* criterion bars */
   .crit-row{
-    display:grid; grid-template-columns:170px 1fr 74px 84px;
+    display:grid; grid-template-columns:215px 1fr 74px 84px;
     align-items:center; gap:12px; padding:9px 0;
     border-bottom:1px solid var(--border);
     font-family:'IBM Plex Mono', monospace; font-size:12px;
@@ -232,6 +241,7 @@
   .src-tag{ font-size:10px; text-align:right; }
   .src-code{ color:var(--algo); }
   .src-model{ color:var(--ai); }
+  .src-human{ color:var(--neutral); }
 
   /* score grid per case */
   .sgrid{
@@ -300,9 +310,10 @@
 <div class="wrap">
 
   <header>
-    <div class="eyebrow">Context Engineering · RAG · Phase 3</div>
+    <a class="homelink" href="index.html">← All simulators</a>
+    <div class="eyebrow">LLM Output Quality</div>
     <h1>Evals Simulator</h1>
-    <p>Evals do not sit inside the pipeline — they wrap it. A fixed test set runs through the same retrieval stack, every case is scored against a rubric, and each failure is attributed to the stage that caused it. Then you turn one knob and watch the score move.</p>
+    <p>Evals are not part of RAG. They are how you check the output of any LLM — a summariser, a classifier, or a retrieval system like this one. A fixed set of test questions runs through the system, every answer is scored against a rubric, and each failure is traced back to the step that caused it. Change one setting, run it again, and see what got better and what got worse.</p>
   </header>
 
   <div class="controls">
@@ -325,15 +336,16 @@
     </div>
     <div class="run-row">
       <button id="runBtn">Run eval suite ▶</button>
-      <button class="ghost-btn" id="baseBtn">Set current run as baseline</button>
-      <span class="live-note">After the first run, every knob re-scores the suite live.</span>
+      <button class="ghost-btn" id="baseBtn">Save these scores to compare against</button>
+      <button class="ghost-btn" id="resetBtn">Reset</button>
+      <span class="live-note">Save the current scores first. Then change a setting, run again, and the Regression view shows which test cases got better and which got worse.</span>
     </div>
   </div>
 
   <div class="legend">
-    <span><span class="dot ai"></span> Model-graded criterion</span>
-    <span><span class="dot algo"></span> Code-computed criterion</span>
-    <span><span class="dot neutral"></span> Assembly / reporting</span>
+    <span><span class="dot algo"></span> Code — a script scores it</span>
+    <span><span class="dot neutral"></span> Human in the loop — a person scores it</span>
+    <span><span class="dot ai"></span> LLM as judge — a second model scores it</span>
   </div>
 
   <div class="rail-scroll">
@@ -394,13 +406,19 @@
     { id:"E10", q:"What interest rate do you charge on a personal loan?",                 gold:[],          ok:[] }
   ];
 
+  // src is one of the three kinds of eval: "code", "human", "llm".
+  // The formal name is kept because it is the term used in interviews and in tooling.
+  // plain is the same thing said simply.
   const CRITERIA = [
-    { key:"recall",    name:"Context recall",      src:"code",  desc:"Were the gold chunks retrieved at all?" },
-    { key:"precision", name:"Context precision",   src:"code",  desc:"What share of retrieved chunks was relevant?" },
-    { key:"relevance", name:"Answer relevance",    src:"model", desc:"Does the answer address the question asked?" },
-    { key:"grounded",  name:"Groundedness",        src:"model", desc:"Is every claim traceable to a retrieved chunk?" },
-    { key:"refusal",   name:"Refusal correctness", src:"model", desc:"Does it decline when the corpus cannot answer?" }
+    { key:"recall",    name:"Context recall",      src:"code", plain:"Did we find the right chunk?" },
+    { key:"precision", name:"Context precision",   src:"code", plain:"How much of what we found was actually useful?" },
+    { key:"relevance", name:"Answer relevance",    src:"llm",  plain:"Does the answer match the question that was asked?" },
+    { key:"grounded",  name:"Groundedness",        src:"llm",  plain:"Does every fact in the answer come from the chunks we found?" },
+    { key:"refusal",   name:"Refusal correctness", src:"llm",  plain:'Does it say "I do not know" when it should?' }
   ];
+  CRITERIA.forEach(c => { c.desc = c.plain; });
+  const SRC_LABEL = { code:"code", human:"human", llm:"LLM judge" };
+  const SRC_CLASS = { code:"src-code", human:"src-human", llm:"src-model" };
 
   const PASS_MARK = 8; // out of 10
 
@@ -676,10 +694,10 @@
         const v = sum.per[c.key];
         return `
           <div class="crit-row">
-            <div class="cname">${c.name}</div>
+            <div class="cname">${c.name}<br><span style="color:var(--muted);font-size:10.5px">${c.plain}</span></div>
             <div class="bar-track"><div class="bar-fill ${barCls(v)}" style="width:${(v/2)*100}%"></div></div>
             <div class="sc">${v.toFixed(2)} / 2</div>
-            <div class="src-tag ${c.src==="code"?"src-code":"src-model"}">${c.src==="code"?"code":"model-graded"}</div>
+            <div class="src-tag ${SRC_CLASS[c.src]}">${SRC_LABEL[c.src]}</div>
           </div>`;
       }).join("");
       viz.innerHTML = `
@@ -691,7 +709,7 @@
         </div>
         ${bars}
         <div class="callout note"><b>Groundedness sits at 2.00 on every case, every configuration.</b> That is not a good result — it means the criterion is measuring nothing. This simulator stitches its answer verbatim out of the retrieved chunks, so it is grounded by construction and cannot fail. Against a real LLM this is the criterion that catches invented figures and misattributed claims, and it is the reason the grading step needs a model at all. A rubric line that never moves should be fixed or removed, not left in to pad the score.</div>
-        <div class="callout">The two <span style="color:var(--algo)">code</span> criteria cost nothing to run and need no API key. Only the three <span style="color:var(--ai)">model-graded</span> ones cost money — which is why you run the cheap half on every commit and the full suite before release.</div>`;
+        <div class="callout">The two <span style="color:var(--algo)">code</span> criteria cost nothing and need no API key, so you can run them on every single change. The three <span style="color:var(--ai)">LLM judge</span> ones cost money per run, so they go before a release. The <span style="color:var(--neutral)">human</span> part does not appear as a row here, but it already happened: <b>a person wrote every gold label in the test set by hand.</b> After launch the human part continues as thumbs up and thumbs down on real answers.</div>`;
       return;
     }
 
@@ -732,7 +750,7 @@
     if(key === "regress"){
       if(!baseline){
         viz.innerHTML = `
-          <div class="callout">No baseline saved yet. Click <b>"Set current run as baseline"</b> in the controls, then change a knob and come back — this view will show which cases improved and which ones you broke.</div>`;
+          <div class="callout"><b>Nothing to compare against yet.</b> This view answers one question: <i>did my change help, or did it break something that used to work?</i> To use it, click <b>"Save these scores to compare against"</b> in the controls above. That stores a copy of the current results. Then change a setting, run the suite again, and come back here to see every case side by side.</div>`;
         return;
       }
       const bmap = {}; baseline.forEach(r => bmap[r.c.id] = r);
@@ -832,12 +850,25 @@
 
   document.getElementById("runBtn").addEventListener("click", runSuite);
 
+  document.getElementById("resetBtn").addEventListener("click", () => {
+    kR.value = 3; tR.value = 0; wR.value = 0.6;
+    syncKnobs();
+    results = []; baseline = null; computed = false; currentStage = null;
+    setRailEnabled(false);
+    document.querySelectorAll(".node").forEach(n => n.classList.remove("done","active"));
+    document.getElementById("stageInfo").innerHTML = "";
+    document.getElementById("stageViz").innerHTML =
+      '<div class="empty-state">Click "Run eval suite" to grade all 10 cases against the current configuration.<br>Each stage lights up in order — click any completed stage to re-inspect it.</div>';
+    document.getElementById("runBtn").disabled = false;
+    document.getElementById("baseBtn").textContent = "Save these scores to compare against";
+  });
+
   document.getElementById("baseBtn").addEventListener("click", function(){
     if(!computed) computeAll();
     baseline = results.map(r => ({ ...r }));
     baseline.cfg = { ...cfg };
-    this.textContent = `Baseline saved · k=${cfg.k} thr=${cfg.t.toFixed(2)} w=${cfg.w.toFixed(2)}`;
-    setTimeout(()=>{ this.textContent = "Set current run as baseline"; }, 2600);
+    this.textContent = `Saved ✓ · k=${cfg.k} thr=${cfg.t.toFixed(2)} w=${cfg.w.toFixed(2)} — now change a setting`;
+    setTimeout(()=>{ this.textContent = "Save these scores to compare against"; }, 2600);
     if(currentStage) renderStage(currentStage);
   });
 
@@ -856,17 +887,80 @@
       model grader, criteria scored 0&ndash;2, a fixed pass mark, and a separate binary gate for critical
       failures. The rubric changes with the system under test. The machinery does not.
     </p>
-    <div class="vec-caption" style="margin-bottom:6px;">cases.jsonl — one line per case</div>
+    <div class="vec-caption" style="margin-bottom:6px;">the three kinds of eval</div>
+    <div class="tbl-scroll" style="margin-bottom:8px;">
+      <table class="t">
+        <thead><tr><th>type</th><th>who scores it</th><th>cost</th><th>what it does here</th></tr></thead>
+        <tbody>
+          <tr>
+            <td style="color:var(--algo);white-space:nowrap"><b>Code</b></td>
+            <td>A script. Same answer every time.</td>
+            <td style="color:var(--neutral)">Free</td>
+            <td class="q-txt">Did we find the right chunk, and how much of what we found was useful.</td>
+          </tr>
+          <tr>
+            <td style="color:var(--neutral);white-space:nowrap"><b>Human in the loop</b></td>
+            <td>A person.</td>
+            <td style="color:var(--danger)">Slow, expensive</td>
+            <td class="q-txt">Writing the gold labels in the first place. After launch, thumbs up and thumbs down on real answers.</td>
+          </tr>
+          <tr>
+            <td style="color:var(--ai);white-space:nowrap"><b>LLM as judge</b></td>
+            <td>A second model, scoring against a written rubric.</td>
+            <td style="color:var(--algo)">Cheap per run</td>
+            <td class="q-txt">Whether the answer fits the question, whether every fact came from the retrieved text, and whether it refused when it should.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout"><b>The human row is easy to skip past, so say it plainly: every gold label in this test set was written by a person.</b> No model decided which document is the right answer to "how does open banking let me share my data". That hand-labelling is the real cost of an eval suite, and it is the reason most teams never build one. After launch the human part does not stop — it becomes sampling real traffic and reading a few answers a week.</div>
+
+    <div class="vec-caption" style="margin:18px 0 6px;">cases.jsonl — one line per case</div>
     <pre class="code">{<span class="k">"id"</span>: <span class="s">"E09"</span>, <span class="k">"q"</span>: <span class="s">"Who won the 2019 grand final?"</span>, <span class="k">"gold"</span>: [], <span class="k">"ok"</span>: []}
 {<span class="k">"id"</span>: <span class="s">"E01"</span>, <span class="k">"q"</span>: <span class="s">"How does open banking let me share my data?"</span>, <span class="k">"gold"</span>: [<span class="s">"D1"</span>], <span class="k">"ok"</span>: [<span class="s">"D7"</span>]}</pre>
-    <div class="vec-caption" style="margin-bottom:6px;">rubric — five criteria, 0&ndash;2 each, pass at 8/10</div>
-    <pre class="code">${CRITERIA.map((c,i)=>`${i+1}. ${c.name.padEnd(22)} <span class="${c.src==='code'?'s':'k'}">[${c.src === "code" ? "computed in code" : "model-graded"}]</span>\n   ${c.desc}`).join("\n")}</pre>
+    <div class="tbl-scroll" style="margin:10px 0 8px;">
+      <table class="t">
+        <thead><tr><th>field</th><th>type</th><th>what it means</th></tr></thead>
+        <tbody>
+          <tr><td class="cid">id</td><td>string</td><td class="q-txt">A stable name for this case. Never reuse one — scores are tracked against it over time, so a reused id makes your history lie.</td></tr>
+          <tr><td class="cid">q</td><td>string</td><td class="q-txt">The question sent to the system, written exactly as a real user would type it.</td></tr>
+          <tr><td class="cid">gold</td><td>array</td><td class="q-txt">The document IDs that genuinely answer the question. <b>An empty array means the documents cannot answer it, and the correct behaviour is to refuse.</b></td></tr>
+          <tr><td class="cid">ok</td><td>array</td><td class="q-txt">Documents that are related and fine to see in the results, but are not the answer. Without this, a sensible near-miss would be scored as a mistake.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout"><b><code>gold: []</code> is the most important field value in the file.</b> It is what makes negative testing possible. A test set where every case has an answer can only ever prove the system talks; it can never catch the system inventing one. Two of the ten cases here are empty on purpose.</div>
+
+    <div class="vec-caption" style="margin:18px 0 6px;">rubric — five criteria, 0&ndash;2 each, pass at 8/10</div>
+    <pre class="code">${CRITERIA.map((c,i)=>`${i+1}. ${c.name.padEnd(22)} <span class="${c.src==='code'?'s':'k'}">[${SRC_LABEL[c.src]}]</span>\n   ${c.plain}`).join("\n")}</pre>
     <div class="vec-caption" style="margin-bottom:6px;">critical failures — a binary gate, independent of the score</div>
     <pre class="code">· Answered an unanswerable question
+    it made something up instead of saying "I do not know"
 · Answered with no gold chunk in context
+    the right document was never found, so the answer cannot be right
 · Refused an answerable question
-· Cited a source that does not support the claim   <span class="k">[needs a real LLM]</span></pre>
+    the answer was there and it said no anyway
+· Cited a source that does not support the claim   <span class="k">[needs a real LLM]</span>
+    it pointed at a document that does not say what it claims</pre>
     <div class="callout">The last critical failure is greyed out for the same reason Groundedness sits flat at 2.00 — a templated answer cannot miscite. <b>Knowing which parts of your own harness are not yet testing anything is the point of building one.</b></div>
+    <div class="vec-caption" style="margin:18px 0 6px;">the same idea, on something that is not RAG</div>
+    <div class="callout" style="border-left-color:var(--ai);">
+      Evals are not a RAG thing. Take a skill that turns a meeting transcript into notes — no retrieval anywhere in it.
+      You build the suite exactly the same way: collect twenty past transcripts, have a person write or check the
+      correct notes for each one, then score every generated set of notes against a rubric.
+      <br><br>
+      Only the rubric changes:
+      <br><br>
+      · Did it capture every decision that was made?<br>
+      · Did it get the owner right for each action item?<br>
+      · Is it short enough that someone will actually read it?<br>
+      · <span style="color:var(--danger)">Did it invent an action item nobody agreed to?</span> &nbsp;&larr; critical failure
+      <br><br>
+      Same fixed cases, same 0&ndash;2 scoring, same pass mark, same critical-failure gate that overrides the score.
+      The last one is the meeting-notes version of a hallucination, and you would never catch it by reading a few
+      outputs and deciding they look fine. <b>The machinery does not change. Only the rubric does.</b>
+    </div>
+
     <div class="vec-caption" style="margin:18px 0 6px;">known limits of this harness</div>
     <div class="callout warn">
       <b>1 · Groundedness cannot fail.</b> The answer is stitched verbatim from retrieved chunks, so it is grounded by construction. In production this is the criterion that catches invented figures, and it needs a real LLM plus a real model grader.<br><br>

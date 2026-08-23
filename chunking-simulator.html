@@ -47,6 +47,21 @@
 
   /* ---------- Header ---------- */
   header{ margin-bottom:32px; }
+  .homelink{
+    display:inline-block; margin-bottom:14px;
+    font-family:'IBM Plex Mono', monospace; font-size:12px;
+    color:var(--muted); text-decoration:none;
+    border:1px solid var(--border); border-radius:20px; padding:5px 12px;
+    transition:color .15s ease, border-color .15s ease;
+  }
+  .homelink:hover{ color:var(--text); border-color:var(--neutral); }
+  .homelink:focus-visible{ outline:2px solid var(--neutral); outline-offset:2px; }
+  .ghost-btn{
+    background:none; border:1px solid var(--border); color:var(--muted);
+    padding:11px 16px; border-radius:8px; font-size:13px;
+  }
+  .ghost-btn:hover{ color:var(--text); border-color:var(--neutral); }
+  .ghost-btn:focus-visible{ outline:2px solid var(--neutral); outline-offset:2px; }
   .eyebrow{
     font-family:'IBM Plex Mono', monospace;
     font-size:12px;
@@ -510,7 +525,8 @@
 <div class="wrap">
 
   <header>
-    <div class="eyebrow">Context Engineering · RAG · Phase 1</div>
+    <a class="homelink" href="index.html">← All simulators</a>
+    <div class="eyebrow">RAG · Indexing</div>
     <h1>Chunking &amp; Indexing Simulator</h1>
     <p>Paste any document, choose a splitting strategy, and set chunk size and overlap. Watch the text get cut, embedded into vectors, and written into a vector store — with the real cost of every knob visible as you turn it.</p>
   </header>
@@ -549,6 +565,7 @@
 
     <div class="run-row">
       <button id="runBtn">Run indexing ▶</button>
+      <button class="ghost-btn" id="resetBtn">Reset</button>
       <span class="live-note">After the first run, every knob updates the current stage live.</span>
     </div>
   </div>
@@ -1000,6 +1017,7 @@ If data stops arriving, first check the integration status light on the dashboar
           </table>
         </div>
         <div class="callout">A vector store row is <b>not just an embedding</b>. It is three things: the vector finds the row, the text feeds the prompt, and the metadata lets you filter before you ever search — which is how a query like "only documents from last quarter" actually works.</div>
+        <div class="callout" style="border-left-color:var(--ai);"><b>You have already used this.</b> Upload sources to NotebookLM and it does exactly what this page does. It splits each source into chunks, turns every chunk into a vector, and stores them with their text and metadata — a table like the one above. When you ask a question it turns your question into a vector too, finds the closest chunks, and writes the answer from them. The numbered citation chips in its replies <i>are</i> those chunks: click one and it jumps you to the exact passage, because the row kept the original text and its position. That is also why NotebookLM will not answer from outside your sources — there is nothing else in the store to find.</div>
         <button class="copy-btn" id="copyBtn">Copy all chunks as JSON</button>`;
 
       viz.querySelectorAll("tr.row-click").forEach(tr => {
@@ -1016,7 +1034,7 @@ If data stops arriving, first check the integration status light on the dashboar
           vector:c.vec.map(v => +v.toFixed(4))
         }));
         navigator.clipboard.writeText(JSON.stringify(payload, null, 2)).then(() => {
-          cb.textContent = "Copied ✓ — paste into the retrieval simulator";
+          cb.textContent = "Copied ✓ — paste into the retrieval simulator to search your own chunks";
           setTimeout(()=>{ cb.textContent = "Copy all chunks as JSON"; }, 2200);
         });
       });
@@ -1109,6 +1127,26 @@ If data stops arriving, first check the integration status light on the dashboar
   });
 
   document.getElementById("runBtn").addEventListener("click", runPipeline);
+
+  document.getElementById("resetBtn").addEventListener("click", () => {
+    sizeRange.value = 80;
+    ovRange.value = 30;
+    document.querySelectorAll(".strat").forEach(x => x.classList.remove("on"));
+    document.querySelector('.strat[data-strat="sentence"]').classList.add("on");
+    state.strategy = "sentence";
+    state.computed = false;
+    state.currentStage = null;
+    state.expanded = null;
+    state.chunks = [];
+    syncKnobs();
+    document.getElementById("docInput").value = SAMPLES.policy;
+    setRailEnabled(false);
+    document.querySelectorAll(".node").forEach(n => n.classList.remove("done","active"));
+    document.getElementById("stageInfo").innerHTML = "";
+    document.getElementById("stageViz").innerHTML =
+      '<div class="empty-state">Load a sample or paste your own text, then click "Run indexing" to begin.<br>Each stage lights up in order — click any completed stage to re-inspect it.</div>';
+    document.getElementById("runBtn").disabled = false;
+  });
 
   document.querySelectorAll(".node").forEach(n => {
     n.addEventListener("click", () => {

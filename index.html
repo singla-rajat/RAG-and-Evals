@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>How RAG Actually Works</title>
+<title>How RAG and Evals Work</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -140,20 +140,25 @@
 <div class="wrap">
 
   <header>
-    <div class="eyebrow">Context Engineering · Applied AI</div>
-    <h1>How RAG actually works</h1>
+    <div class="eyebrow">Retrieval-Augmented Generation</div>
+    <h1>How RAG and evals work</h1>
     <p class="lede">
-      Retrieval-Augmented Generation has two phases and one wrapper. You <b>index</b> documents into a vector store
-      ahead of time, you <b>retrieve</b> against that store when a question arrives, and you <b>measure</b> the whole
-      thing against a fixed test set so you know when a change made it worse. Three simulators below, each one
-      running real arithmetic in the browser. No API key, no network calls, no black boxes.
+      <b>RAG</b> works in one flow. You split your documents into chunks, turn every chunk into a vector, and store
+      them. When a question arrives you turn that into a vector too, find the closest chunks, put them into the prompt,
+      and the model writes the answer from them.
+      <br><br>
+      <b>Evals are a separate thing.</b> They are not part of RAG. They are how you check whether an LLM's output is
+      any good, and they work the same way on a summariser or a classifier that has no retrieval in it at all. RAG
+      simply gives them more places to look for the cause of a bad answer.
+      <br><br>
+      Three simulators below, each running real arithmetic in the browser. No API key, no network calls, no black boxes.
     </p>
   </header>
 
-  <h2 class="sec">The shape</h2>
+  <h2 class="sec">How RAG works</h2>
   <p class="sec-sub">
-    Indexing happens once, ahead of any question. Retrieval happens per query. Evals sit outside both — they run
-    the whole pipeline against labelled cases and tell you which stage broke.
+    Indexing happens once, before anyone asks anything. Retrieval happens every time someone asks. The dashed box at
+    the bottom is not part of RAG — it is the eval loop, sitting outside and watching.
   </p>
 
   <div class="diagram-scroll">
@@ -167,8 +172,8 @@
         </marker>
       </defs>
 
-      <!-- PHASE 1 -->
-      <text x="0" y="20" class="phase" fill="#4FD1C5">PHASE 1 · INDEXING — ONCE, AHEAD OF TIME</text>
+      <!-- Indexing -->
+      <text x="0" y="20" class="phase" fill="#4FD1C5">INDEXING — HAPPENS ONCE, BEFORE ANY QUESTION</text>
       <g>
         <rect x="0"   y="34" width="118" height="40" rx="7" fill="#1B2528" stroke="#4FD1C5"/>
         <text x="59"  y="58" text-anchor="middle" class="lbl-strong">Documents</text>
@@ -193,8 +198,8 @@
       <!-- store feeds retrieval -->
       <line x1="534" y1="82" x2="534" y2="150" stroke="#29373B" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#ar)"/>
 
-      <!-- PHASE 2 -->
-      <text x="0" y="126" class="phase" fill="#4FD1C5">PHASE 2 · RETRIEVAL — PER QUERY</text>
+      <!-- Retrieval -->
+      <text x="0" y="126" class="phase" fill="#4FD1C5">RETRIEVAL — HAPPENS EVERY TIME SOMEONE ASKS</text>
       <g>
         <rect x="0"   y="140" width="104" height="40" rx="7" fill="#1B2528" stroke="#4FD1C5"/>
         <text x="52"  y="164" text-anchor="middle" class="lbl-strong">Query</text>
@@ -225,12 +230,13 @@
         <text x="753" y="171" text-anchor="middle" class="lbl">LLM</text>
       </g>
 
-      <!-- PHASE 3 wrapper -->
-      <rect x="1" y="206" width="817" height="76" rx="9" fill="none" stroke="#4FD1C5" stroke-width="1.5" stroke-dasharray="7 5" opacity=".65"/>
-      <text x="14" y="230" class="phase" fill="#4FD1C5">PHASE 3 · EVALS — WRAPS BOTH, RUNS OFFLINE</text>
-      <text x="14" y="252" class="lbl">Fixed labelled cases → run the full pipeline → score against a rubric → attribute each failure to a stage</text>
-      <text x="14" y="270" class="lbl" fill="#F2B441">Change one knob upstream, re-run, and see exactly which cases you fixed and which you broke.</text>
-      <line x1="753" y1="180" x2="753" y2="204" stroke="#4FD1C5" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arT)"/>
+      <!-- Evals: deliberately outside the RAG flow -->
+      <rect x="1" y="206" width="817" height="80" rx="9" fill="none" stroke="#4FD1C5" stroke-width="1.5" stroke-dasharray="7 5" opacity=".65"/>
+      <text x="14" y="230" class="phase" fill="#4FD1C5">EVALS — NOT PART OF RAG. HOW YOU CHECK ANY LLM OUTPUT.</text>
+      <text x="14" y="252" class="lbl">Run a fixed set of test questions through the system. Score every answer. See which step caused each failure.</text>
+      <text x="14" y="272" class="lbl" fill="#F2B441">Change a setting, run the same tests again, and see which cases got better and which got worse.</text>
+      <line x1="753" y1="204" x2="753" y2="182" stroke="#4FD1C5" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arT)"/>
+      <text x="762" y="199" class="lbl" fill="#4FD1C5" font-size="9">watches</text>
     </svg>
   </div>
 
@@ -240,13 +246,35 @@
     <span><span class="dot neutral"></span> Assembly — no computation</span>
   </div>
 
+  <div class="callout" style="margin-top:22px;">
+    <b>You have already used this.</b> Upload sources to NotebookLM and it does exactly what the top half of that
+    diagram does. It splits each source into chunks, turns every chunk into a vector, and stores them. When you ask a
+    question it turns your question into a vector too, finds the closest chunks, and writes the answer from them. The
+    numbered citation chips in its replies <i>are</i> those chunks — click one and it jumps you to the exact passage it
+    used. That is also why it will not answer from outside your sources: there is nothing else in the store to find.
+  </div>
+
+  <h2 class="sec">Where evals fit</h2>
+  <p class="sec-sub">
+    Evals are not a stage of RAG. They are how you check the output of any LLM.
+  </p>
+  <div class="callout" style="border-left-color:var(--ai);">
+    A RAG system produces an answer. So does a summariser, a classifier, a meeting-notes writer, and a support bot with
+    no retrieval anywhere in it. <b>All of them can be wrong, and none of them tell you when they are.</b> An eval is
+    the fixed set of test cases and the scoring rules you run against that output to find out.
+    <br><br>
+    What RAG adds is not the need for evals — it is <b>more places to look</b>. When a RAG answer is wrong you can ask
+    whether the right chunk was found, whether it reached the prompt, or whether the model ignored it. A summariser
+    gives you one thing to blame. That is the only difference.
+  </div>
+
   <h2 class="sec">The simulators</h2>
   <p class="sec-sub">Each one exposes the trade-off behind every control, not just the happy path. Every one includes at least one failure case, because the failure is where the understanding shows.</p>
 
   <div class="cards">
 
     <a class="card" href="chunking-simulator.html">
-      <div class="card-n">Phase 1 · Indexing</div>
+      <div class="card-n">RAG · Indexing</div>
       <h3>Chunking &amp; Indexing</h3>
       <p>Paste any document, pick a splitting strategy, set size and overlap, and watch it become rows in a vector store.</p>
       <ul>
@@ -259,7 +287,7 @@
     </a>
 
     <a class="card" href="retrieval-simulator.html">
-      <div class="card-n">Phase 2 · Retrieval</div>
+      <div class="card-n">RAG · Retrieval</div>
       <h3>Query &amp; Retrieval</h3>
       <p>Ask a question and step through all eight stages, from raw query to grounded answer, with real cosine similarity at every step.</p>
       <ul>
@@ -272,9 +300,9 @@
     </a>
 
     <a class="card" href="evals-simulator.html">
-      <div class="card-n">Phase 3 · Measurement</div>
+      <div class="card-n">Output quality · Not part of RAG</div>
       <h3>Evals</h3>
-      <p>Ten labelled cases, five scored criteria, a pass mark and a critical-failure gate. Turn one knob and watch the suite move.</p>
+      <p>Ten labelled cases, five scored criteria, a pass mark and a critical-failure gate. Change one setting and watch the whole suite move.</p>
       <ul>
         <li><b>Two cases are unanswerable on purpose</b> — with the threshold off, both get confidently answered</li>
         <li><b>Half the rubric needs no model</b> — retrieval scoring is arithmetic and free</li>
