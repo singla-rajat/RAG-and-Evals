@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>How RAG Actually Works</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #0D1416;
+    --panel: #141C1F;
+    --panel-2: #1B2528;
+    --border: #29373B;
+    --text: #ECF1F1;
+    --muted: #8FA0A3;
+    --ai: #8B93FF;
+    --ai-dim: #8B93FF33;
+    --algo: #F2B441;
+    --algo-dim: #F2B44133;
+    --neutral: #4FD1C5;
+    --neutral-dim: #4FD1C533;
+    --danger: #E8637A;
+    --danger-dim: #E8637A26;
+    --radius: 10px;
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(1200px 600px at 15% -10%, #16232614 0%, transparent 60%),
+      var(--bg);
+    color:var(--text);
+    font-family:'Inter', sans-serif;
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  ::selection{ background:var(--ai-dim); }
+  .wrap{ max-width:1180px; margin:0 auto; padding:40px 24px 80px; }
+
+  .eyebrow{
+    font-family:'IBM Plex Mono', monospace; font-size:12px;
+    letter-spacing:.14em; text-transform:uppercase; color:var(--neutral);
+    margin-bottom:10px; display:flex; align-items:center; gap:10px;
+  }
+  .eyebrow::before{ content:""; width:18px; height:1px; background:var(--neutral); display:inline-block; }
+  h1{
+    font-family:'Space Grotesk', sans-serif; font-weight:700;
+    font-size:clamp(30px, 5vw, 48px); margin:0 0 16px; letter-spacing:-0.015em;
+  }
+  .lede{ color:var(--muted); max-width:720px; font-size:16px; margin:0; }
+  .lede b{ color:var(--text); font-weight:500; }
+
+  h2.sec{
+    font-family:'Space Grotesk', sans-serif; font-size:22px;
+    margin:52px 0 6px; letter-spacing:-0.01em;
+  }
+  .sec-sub{ color:var(--muted); font-size:14px; margin:0 0 20px; max-width:720px; }
+
+  /* ---------- diagram ---------- */
+  .diagram-scroll{ overflow-x:auto; margin:24px 0 8px; padding-bottom:6px; }
+  svg.flow{ display:block; min-width:820px; width:100%; height:auto; }
+  svg.flow text{ font-family:'IBM Plex Mono', monospace; }
+  .lbl{ font-size:11px; fill:var(--muted); }
+  .lbl-strong{ font-size:12px; fill:var(--text); }
+  .phase{ font-size:11px; letter-spacing:.1em; }
+
+  .legend{
+    display:flex; gap:18px; flex-wrap:wrap; margin:12px 0 0;
+    font-size:12.5px; color:var(--muted); font-family:'IBM Plex Mono', monospace;
+  }
+  .legend span{ display:flex; align-items:center; gap:7px; }
+  .dot{ width:9px; height:9px; border-radius:50%; display:inline-block; }
+  .dot.ai{ background:var(--ai); } .dot.algo{ background:var(--algo); } .dot.neutral{ background:var(--neutral); }
+
+  /* ---------- cards ---------- */
+  .cards{ display:grid; grid-template-columns:repeat(auto-fit, minmax(300px,1fr)); gap:16px; margin-top:22px; }
+  a.card{
+    display:block; text-decoration:none; color:inherit;
+    background:var(--panel); border:1px solid var(--border);
+    border-radius:var(--radius); padding:20px;
+    transition:border-color .18s ease, transform .18s ease;
+  }
+  a.card:hover{ border-color:var(--neutral); transform:translateY(-2px); }
+  a.card:focus-visible{ outline:2px solid var(--ai); outline-offset:3px; }
+  .card-n{
+    font-family:'IBM Plex Mono', monospace; font-size:11px;
+    letter-spacing:.1em; text-transform:uppercase; color:var(--neutral); margin-bottom:10px;
+  }
+  .card h3{ font-family:'Space Grotesk', sans-serif; font-size:19px; margin:0 0 8px; }
+  .card p{ color:var(--muted); font-size:13.5px; margin:0 0 14px; }
+  .card ul{ margin:0 0 16px; padding-left:16px; color:var(--muted); font-size:12.5px; }
+  .card li{ margin-bottom:5px; }
+  .card li b{ color:var(--text); font-weight:500; }
+  .card-go{
+    font-family:'IBM Plex Mono', monospace; font-size:12px;
+    color:var(--ai); display:flex; align-items:center; gap:6px;
+  }
+
+  /* ---------- misconceptions ---------- */
+  .mis{ display:grid; grid-template-columns:1fr 1fr; gap:0; margin-top:8px; }
+  @media (max-width: 760px){ .mis{ grid-template-columns:1fr; } }
+  .mis-row{
+    display:contents;
+  }
+  .mis-cell{
+    border:1px solid var(--border); padding:14px 16px; font-size:13.5px;
+  }
+  .mis-cell.l{ border-right:none; background:var(--danger-dim); }
+  @media (max-width: 760px){ .mis-cell.l{ border-right:1px solid var(--border); border-bottom:none; } }
+  .mis-cell.r{ background:var(--panel); }
+  .mis-tag{
+    font-family:'IBM Plex Mono', monospace; font-size:10px;
+    letter-spacing:.08em; text-transform:uppercase; display:block; margin-bottom:6px;
+  }
+  .mis-cell.l .mis-tag{ color:var(--danger); }
+  .mis-cell.r .mis-tag{ color:var(--neutral); }
+  .mis-cell b{ color:var(--text); }
+  .mis-cell{ color:var(--muted); }
+
+  /* ---------- callout ---------- */
+  .callout{
+    margin-top:22px; border:1px solid var(--border); border-left:2px solid var(--algo);
+    border-radius:0 8px 8px 0; background:var(--panel-2);
+    padding:14px 16px; font-size:13.5px; color:var(--muted); max-width:820px;
+  }
+  .callout b{ color:var(--text); }
+
+  footer{
+    margin-top:56px; padding-top:20px; border-top:1px solid var(--border);
+    font-size:12px; color:var(--muted); max-width:820px;
+  }
+  footer b{ color:var(--text); }
+
+  @media (prefers-reduced-motion: reduce){ *{ transition:none !important; animation:none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">Context Engineering · Applied AI</div>
+    <h1>How RAG actually works</h1>
+    <p class="lede">
+      Retrieval-Augmented Generation has two phases and one wrapper. You <b>index</b> documents into a vector store
+      ahead of time, you <b>retrieve</b> against that store when a question arrives, and you <b>measure</b> the whole
+      thing against a fixed test set so you know when a change made it worse. Three simulators below, each one
+      running real arithmetic in the browser. No API key, no network calls, no black boxes.
+    </p>
+  </header>
+
+  <h2 class="sec">The shape</h2>
+  <p class="sec-sub">
+    Indexing happens once, ahead of any question. Retrieval happens per query. Evals sit outside both — they run
+    the whole pipeline against labelled cases and tell you which stage broke.
+  </p>
+
+  <div class="diagram-scroll">
+    <svg class="flow" viewBox="0 0 840 300" role="img" aria-label="RAG pipeline: indexing phase feeds a vector store, retrieval phase queries it, and an evals loop wraps both.">
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M0,0 L10,5 L0,10 z" fill="#29373B"/>
+        </marker>
+        <marker id="arT" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M0,0 L10,5 L0,10 z" fill="#4FD1C5"/>
+        </marker>
+      </defs>
+
+      <!-- PHASE 1 -->
+      <text x="0" y="20" class="phase" fill="#4FD1C5">PHASE 1 · INDEXING — ONCE, AHEAD OF TIME</text>
+      <g>
+        <rect x="0"   y="34" width="118" height="40" rx="7" fill="#1B2528" stroke="#4FD1C5"/>
+        <text x="59"  y="58" text-anchor="middle" class="lbl-strong">Documents</text>
+        <line x1="118" y1="54" x2="146" y2="54" stroke="#29373B" stroke-width="2" marker-end="url(#ar)"/>
+
+        <rect x="150" y="34" width="118" height="40" rx="7" fill="#1B2528" stroke="#F2B441"/>
+        <text x="209" y="50" text-anchor="middle" class="lbl-strong">Chunk</text>
+        <text x="209" y="65" text-anchor="middle" class="lbl">size + overlap</text>
+        <line x1="268" y1="54" x2="296" y2="54" stroke="#29373B" stroke-width="2" marker-end="url(#ar)"/>
+
+        <rect x="300" y="34" width="118" height="40" rx="7" fill="#1B2528" stroke="#8B93FF"/>
+        <text x="359" y="50" text-anchor="middle" class="lbl-strong">Embed</text>
+        <text x="359" y="65" text-anchor="middle" class="lbl">model call</text>
+        <line x1="418" y1="54" x2="446" y2="54" stroke="#29373B" stroke-width="2" marker-end="url(#ar)"/>
+
+        <rect x="450" y="26" width="168" height="56" rx="7" fill="#1B2528" stroke="#4FD1C5" stroke-width="2"/>
+        <text x="534" y="46" text-anchor="middle" class="lbl-strong">Vector store</text>
+        <text x="534" y="62" text-anchor="middle" class="lbl">vector + text + metadata</text>
+        <text x="534" y="75" text-anchor="middle" class="lbl" fill="#F2B441">one row per chunk</text>
+      </g>
+
+      <!-- store feeds retrieval -->
+      <line x1="534" y1="82" x2="534" y2="150" stroke="#29373B" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#ar)"/>
+
+      <!-- PHASE 2 -->
+      <text x="0" y="126" class="phase" fill="#4FD1C5">PHASE 2 · RETRIEVAL — PER QUERY</text>
+      <g>
+        <rect x="0"   y="140" width="104" height="40" rx="7" fill="#1B2528" stroke="#4FD1C5"/>
+        <text x="52"  y="164" text-anchor="middle" class="lbl-strong">Query</text>
+        <line x1="104" y1="160" x2="128" y2="160" stroke="#29373B" stroke-width="2" marker-end="url(#ar)"/>
+
+        <rect x="132" y="140" width="104" height="40" rx="7" fill="#1B2528" stroke="#8B93FF"/>
+        <text x="184" y="156" text-anchor="middle" class="lbl-strong">Embed</text>
+        <text x="184" y="171" text-anchor="middle" class="lbl">same model</text>
+        <line x1="236" y1="160" x2="260" y2="160" stroke="#29373B" stroke-width="2" marker-end="url(#ar)"/>
+
+        <rect x="264" y="140" width="120" height="40" rx="7" fill="#1B2528" stroke="#F2B441"/>
+        <text x="324" y="156" text-anchor="middle" class="lbl-strong">Hybrid search</text>
+        <text x="324" y="171" text-anchor="middle" class="lbl">vector + keyword</text>
+        <line x1="384" y1="160" x2="408" y2="160" stroke="#29373B" stroke-width="2" marker-end="url(#ar)"/>
+
+        <rect x="412" y="140" width="120" height="40" rx="7" fill="#1B2528" stroke="#F2B441"/>
+        <text x="472" y="156" text-anchor="middle" class="lbl-strong">top_k + filter</text>
+        <text x="472" y="171" text-anchor="middle" class="lbl">threshold, metadata</text>
+        <line x1="532" y1="160" x2="556" y2="160" stroke="#29373B" stroke-width="2" marker-end="url(#ar)"/>
+
+        <rect x="560" y="140" width="110" height="40" rx="7" fill="#1B2528" stroke="#4FD1C5"/>
+        <text x="615" y="156" text-anchor="middle" class="lbl-strong">Augment</text>
+        <text x="615" y="171" text-anchor="middle" class="lbl">chunks + query</text>
+        <line x1="670" y1="160" x2="694" y2="160" stroke="#29373B" stroke-width="2" marker-end="url(#ar)"/>
+
+        <rect x="698" y="140" width="110" height="40" rx="7" fill="#1B2528" stroke="#8B93FF"/>
+        <text x="753" y="156" text-anchor="middle" class="lbl-strong">Generate</text>
+        <text x="753" y="171" text-anchor="middle" class="lbl">LLM</text>
+      </g>
+
+      <!-- PHASE 3 wrapper -->
+      <rect x="1" y="206" width="817" height="76" rx="9" fill="none" stroke="#4FD1C5" stroke-width="1.5" stroke-dasharray="7 5" opacity=".65"/>
+      <text x="14" y="230" class="phase" fill="#4FD1C5">PHASE 3 · EVALS — WRAPS BOTH, RUNS OFFLINE</text>
+      <text x="14" y="252" class="lbl">Fixed labelled cases → run the full pipeline → score against a rubric → attribute each failure to a stage</text>
+      <text x="14" y="270" class="lbl" fill="#F2B441">Change one knob upstream, re-run, and see exactly which cases you fixed and which you broke.</text>
+      <line x1="753" y1="180" x2="753" y2="204" stroke="#4FD1C5" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arT)"/>
+    </svg>
+  </div>
+
+  <div class="legend">
+    <span><span class="dot ai"></span> Model call — costs money</span>
+    <span><span class="dot algo"></span> Deterministic — pure arithmetic</span>
+    <span><span class="dot neutral"></span> Assembly — no computation</span>
+  </div>
+
+  <h2 class="sec">The simulators</h2>
+  <p class="sec-sub">Each one exposes the trade-off behind every control, not just the happy path. Every one includes at least one failure case, because the failure is where the understanding shows.</p>
+
+  <div class="cards">
+
+    <a class="card" href="chunking-simulator.html">
+      <div class="card-n">Phase 1 · Indexing</div>
+      <h3>Chunking &amp; Indexing</h3>
+      <p>Paste any document, pick a splitting strategy, set size and overlap, and watch it become rows in a vector store.</p>
+      <ul>
+        <li><b>Three strategies</b> — fixed window, sentence-aware, structure-aware</li>
+        <li><b>Overlap is rendered as duplicated text</b>, with a live storage-overhead figure</li>
+        <li><b>Broken-sentence counter</b> jumps from 0 to 3 the moment you switch to a fixed window</li>
+        <li><b>The store row</b> shows vector, text and metadata as three separate things</li>
+      </ul>
+      <div class="card-go">Open simulator →</div>
+    </a>
+
+    <a class="card" href="retrieval-simulator.html">
+      <div class="card-n">Phase 2 · Retrieval</div>
+      <h3>Query &amp; Retrieval</h3>
+      <p>Ask a question and step through all eight stages, from raw query to grounded answer, with real cosine similarity at every step.</p>
+      <ul>
+        <li><b>Live vector maths</b> — query embedded, scored against all nine documents</li>
+        <li><b>Hybrid search</b> blends keyword overlap with vector score and shows the rank shift</li>
+        <li><b>Metadata filtering</b> you can toggle to watch the shortlist change</li>
+        <li><b>The assembled prompt</b>, colour-coded into system, context and question</li>
+      </ul>
+      <div class="card-go">Open simulator →</div>
+    </a>
+
+    <a class="card" href="evals-simulator.html">
+      <div class="card-n">Phase 3 · Measurement</div>
+      <h3>Evals</h3>
+      <p>Ten labelled cases, five scored criteria, a pass mark and a critical-failure gate. Turn one knob and watch the suite move.</p>
+      <ul>
+        <li><b>Two cases are unanswerable on purpose</b> — with the threshold off, both get confidently answered</li>
+        <li><b>Half the rubric needs no model</b> — retrieval scoring is arithmetic and free</li>
+        <li><b>Failure attribution</b> names the stage: indexing, retrieval, guardrail or generation</li>
+        <li><b>Regression view</b> against a saved baseline shows what a fix quietly broke</li>
+      </ul>
+      <div class="card-go">Open simulator →</div>
+    </a>
+
+  </div>
+
+  <h2 class="sec">Four things that are easy to get wrong</h2>
+  <p class="sec-sub">These are the corrections that actually changed how I think about the pipeline. Each one is demonstrated in a simulator above rather than asserted here.</p>
+
+  <div class="mis">
+    <div class="mis-cell l">
+      <span class="mis-tag">The intuition</span>
+      The query gets wrapped in a prompt, and the prompt goes and fetches the chunks.
+    </div>
+    <div class="mis-cell r">
+      <span class="mis-tag">What happens</span>
+      <b>Retrieval runs first, and no LLM is involved in it.</b> The query is embedded, cosine similarity picks the chunks, and only then are chunks + query + system prompt assembled. That assembly step is the <b>A</b> in RAG.
+    </div>
+
+    <div class="mis-cell l">
+      <span class="mis-tag">The intuition</span>
+      The vector store holds embeddings.
+    </div>
+    <div class="mis-cell r">
+      <span class="mis-tag">What happens</span>
+      <b>A row is three things.</b> The vector is only the lookup key. The <b>text</b> is what reaches the LLM. The <b>metadata</b> is what filters run on — and metadata filtering, not similarity, is how a query like "only documents from last quarter" actually works.
+    </div>
+
+    <div class="mis-cell l">
+      <span class="mis-tag">The intuition</span>
+      Ask it for "my top ten tickets from last week" — that's RAG.
+    </div>
+    <div class="mis-cell r">
+      <span class="mis-tag">What happens</span>
+      <b>That's tool calling, not retrieval.</b> "Last week" and "top ten" have no meaningful vector representation. RAG is for unstructured text where you don't know which document holds the answer. A structured system with a query language should be queried, not embedded.
+    </div>
+
+    <div class="mis-cell l">
+      <span class="mis-tag">The intuition</span>
+      Retrieval returns the relevant chunks.
+    </div>
+    <div class="mis-cell r">
+      <span class="mis-tag">What happens</span>
+      <b>Retrieval returns the top k chunks, relevant or not.</b> Cosine similarity has no concept of "nothing here fits" — it always ranks something first. Without a similarity threshold the system answers questions your corpus cannot support, which is the most common way a RAG system hallucinates.
+    </div>
+  </div>
+
+  <div class="callout">
+    <b>Evals are not part of the runtime path.</b> You build the test set offline, before launch. After launch you keep
+    sampling production traffic, collect thumbs up and down, and re-run the suite to catch drift. The half that scores
+    retrieval is pure code and costs nothing, so it runs on every change; the half that needs a model grader runs
+    before a release.
+  </div>
+
+  <footer>
+    Built as a learning artefact. Every simulator runs entirely in the browser using a <b>feature-hashing embedding</b>
+    — a real technique, but far smaller and cruder than a transformer embedding model, chosen so the vector maths stays
+    genuine and inspectable without an API key. Generation is templated and labelled as such at the point of use.
+    The evals simulator documents three things its own harness cannot test, which is the part worth reading:
+    <b>a test suite that does not state its limits is not worth trusting.</b>
+  </footer>
+
+</div>
+</body>
+</html>

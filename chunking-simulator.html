@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RAG Chunking Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #0D1416;
+    --panel: #141C1F;
+    --panel-2: #1B2528;
+    --border: #29373B;
+    --text: #ECF1F1;
+    --muted: #8FA0A3;
+    --ai: #8B93FF;
+    --ai-dim: #8B93FF33;
+    --algo: #F2B441;
+    --algo-dim: #F2B44133;
+    --neutral: #4FD1C5;
+    --neutral-dim: #4FD1C533;
+    --danger: #E8637A;
+    --danger-dim: #E8637A26;
+    --radius: 10px;
+  }
+
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(1200px 600px at 15% -10%, #16232614 0%, transparent 60%),
+      var(--bg);
+    color:var(--text);
+    font-family:'Inter', sans-serif;
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  ::selection{ background:var(--ai-dim); }
+
+  .wrap{
+    max-width:1180px;
+    margin:0 auto;
+    padding:40px 24px 80px;
+  }
+
+  /* ---------- Header ---------- */
+  header{ margin-bottom:32px; }
+  .eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--neutral);
+    margin-bottom:10px;
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+  .eyebrow::before{
+    content:"";
+    width:18px; height:1px;
+    background:var(--neutral);
+    display:inline-block;
+  }
+  h1{
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:700;
+    font-size:clamp(28px, 4vw, 42px);
+    margin:0 0 12px;
+    letter-spacing:-0.01em;
+  }
+  header p{
+    color:var(--muted);
+    max-width:660px;
+    font-size:15px;
+    margin:0;
+  }
+
+  /* ---------- Controls ---------- */
+  .controls{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:18px;
+    margin:28px 0 24px;
+  }
+  .ctrl-label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    color:var(--muted);
+    display:block;
+    margin-bottom:7px;
+  }
+  #docInput{
+    width:100%;
+    min-height:150px;
+    resize:vertical;
+    background:var(--panel-2);
+    border:1px solid var(--border);
+    color:var(--text);
+    font-family:'IBM Plex Mono', monospace;
+    font-size:13px;
+    line-height:1.6;
+    padding:12px 14px;
+    border-radius:8px;
+    outline:none;
+  }
+  #docInput:focus-visible{ border-color:var(--ai); box-shadow:0 0 0 3px var(--ai-dim); }
+
+  .chips{
+    margin-top:12px;
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+    align-items:center;
+  }
+  button{ font-family:'Inter', sans-serif; cursor:pointer; }
+  .chip{
+    background:transparent;
+    border:1px solid var(--border);
+    color:var(--muted);
+    font-size:12.5px;
+    padding:7px 12px;
+    border-radius:20px;
+    transition:border-color .15s ease, color .15s ease;
+  }
+  .chip:hover{ border-color:var(--neutral); color:var(--text); }
+  .chip:focus-visible{ outline:2px solid var(--neutral); outline-offset:2px; }
+
+  .knobs{
+    display:grid;
+    grid-template-columns:1fr 1fr 1.2fr;
+    gap:18px;
+    margin-top:20px;
+    padding-top:18px;
+    border-top:1px solid var(--border);
+  }
+  @media (max-width: 780px){ .knobs{ grid-template-columns:1fr; } }
+  .knob-val{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12.5px;
+    color:var(--algo);
+    float:right;
+    text-transform:none;
+    letter-spacing:0;
+  }
+  input[type=range]{
+    width:100%;
+    -webkit-appearance:none;
+    appearance:none;
+    background:transparent;
+    height:20px;
+    outline:none;
+  }
+  input[type=range]::-webkit-slider-runnable-track{
+    height:4px; background:var(--border); border-radius:3px;
+  }
+  input[type=range]::-moz-range-track{
+    height:4px; background:var(--border); border-radius:3px;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; appearance:none;
+    width:15px; height:15px; border-radius:50%;
+    background:var(--algo); margin-top:-5.5px;
+    border:none; cursor:pointer;
+  }
+  input[type=range]::-moz-range-thumb{
+    width:15px; height:15px; border-radius:50%;
+    background:var(--algo); border:none; cursor:pointer;
+  }
+  input[type=range]:focus-visible::-webkit-slider-thumb{ box-shadow:0 0 0 4px var(--algo-dim); }
+
+  .strat-opts{ display:flex; flex-direction:column; gap:6px; }
+  .strat{
+    text-align:left;
+    background:var(--panel-2);
+    border:1px solid var(--border);
+    color:var(--muted);
+    border-radius:7px;
+    padding:8px 11px;
+    font-size:12.5px;
+    transition:border-color .15s ease, color .15s ease;
+  }
+  .strat b{ font-family:'IBM Plex Mono', monospace; font-size:12px; display:block; color:inherit; }
+  .strat span{ font-size:11.5px; opacity:.8; }
+  .strat.on{ border-color:var(--algo); color:var(--text); background:var(--algo-dim); }
+  .strat:hover{ border-color:var(--algo); }
+  .strat:focus-visible{ outline:2px solid var(--algo); outline-offset:2px; }
+
+  .run-row{ display:flex; gap:10px; align-items:center; margin-top:18px; flex-wrap:wrap; }
+  #runBtn{
+    background:var(--ai);
+    color:#0D1416;
+    border:none;
+    font-weight:600;
+    font-size:14px;
+    padding:12px 22px;
+    border-radius:8px;
+    transition:transform .12s ease, opacity .12s ease;
+  }
+  #runBtn:hover{ opacity:.9; }
+  #runBtn:active{ transform:scale(.97); }
+  #runBtn:focus-visible{ outline:2px solid var(--ai); outline-offset:2px; }
+  #runBtn:disabled{ opacity:.5; cursor:not-allowed; }
+  .live-note{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--muted); }
+
+  /* ---------- Legend ---------- */
+  .legend{
+    display:flex;
+    gap:18px;
+    flex-wrap:wrap;
+    margin:22px 0 14px;
+    font-size:12.5px;
+    color:var(--muted);
+    font-family:'IBM Plex Mono', monospace;
+  }
+  .legend span{ display:flex; align-items:center; gap:7px; }
+  .dot{ width:9px; height:9px; border-radius:50%; display:inline-block; }
+  .dot.ai{ background:var(--ai); }
+  .dot.algo{ background:var(--algo); }
+  .dot.neutral{ background:var(--neutral); }
+
+  /* ---------- Pipeline rail ---------- */
+  .rail-scroll{ overflow-x:auto; padding-bottom:6px; }
+  .rail{ display:flex; align-items:stretch; gap:0; min-width:640px; }
+  .node{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:8px;
+    padding:14px 6px;
+    background:none;
+    border:none;
+    color:var(--muted);
+    position:relative;
+  }
+  .node:focus-visible{ outline:2px solid var(--ai); outline-offset:-2px; border-radius:8px; }
+  .node::before{
+    content:"";
+    position:absolute;
+    top:24px; left:-50%; width:100%; height:2px;
+    background:var(--border);
+    z-index:0;
+  }
+  .node:first-child::before{ display:none; }
+  .node .core{
+    width:14px; height:14px;
+    border-radius:50%;
+    background:var(--panel-2);
+    border:2px solid var(--border);
+    z-index:1;
+    transition:all .25s ease;
+  }
+  .node.ai .core{ border-color:var(--ai); }
+  .node.algo .core{ border-color:var(--algo); }
+  .node.neutral .core{ border-color:var(--neutral); }
+  .node.ai.active .core, .node.ai.done .core{ background:var(--ai); box-shadow:0 0 0 4px var(--ai-dim); }
+  .node.algo.active .core, .node.algo.done .core{ background:var(--algo); box-shadow:0 0 0 4px var(--algo-dim); }
+  .node.neutral.active .core, .node.neutral.done .core{ background:var(--neutral); box-shadow:0 0 0 4px var(--neutral-dim); }
+  .node .label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11.5px;
+    text-align:center;
+    line-height:1.3;
+    color:var(--muted);
+  }
+  .node.active .label, .node.done .label{ color:var(--text); }
+  .node:disabled{ opacity:.45; cursor:not-allowed; }
+  .node:not(:disabled){ cursor:pointer; }
+
+  /* ---------- Stage detail ---------- */
+  .stage-panel{
+    margin-top:28px;
+    display:grid;
+    grid-template-columns:260px 1fr;
+    gap:0;
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    overflow:hidden;
+    min-height:280px;
+  }
+  @media (max-width: 720px){ .stage-panel{ grid-template-columns:1fr; } }
+  .stage-info{
+    padding:22px;
+    border-right:1px solid var(--border);
+    background:var(--panel-2);
+  }
+  @media (max-width: 720px){
+    .stage-info{ border-right:none; border-bottom:1px solid var(--border); }
+  }
+  .stage-tag{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    padding:4px 9px;
+    border-radius:5px;
+    display:inline-block;
+    margin-bottom:12px;
+  }
+  .stage-tag.ai{ background:var(--ai-dim); color:var(--ai); }
+  .stage-tag.algo{ background:var(--algo-dim); color:var(--algo); }
+  .stage-tag.neutral{ background:var(--neutral-dim); color:var(--neutral); }
+  .stage-info h2{ font-family:'Space Grotesk', sans-serif; font-size:19px; margin:0 0 10px; }
+  .stage-info p{ font-size:13.5px; color:var(--muted); margin:0 0 12px; }
+  .stage-info .pin{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11.5px;
+    color:var(--text);
+    border-left:2px solid var(--algo);
+    padding-left:10px;
+    line-height:1.55;
+  }
+  .stage-viz{ padding:22px; font-size:13.5px; }
+  .empty-state{
+    color:var(--muted);
+    font-family:'IBM Plex Mono', monospace;
+    font-size:13px;
+    display:flex; align-items:center; justify-content:center;
+    height:100%; min-height:220px; text-align:center; padding:20px;
+  }
+  .vec-caption{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--muted); }
+
+  /* ---------- Stats strip ---------- */
+  .stats{
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(120px,1fr));
+    gap:10px;
+    margin-bottom:18px;
+  }
+  .stat{
+    background:var(--panel-2);
+    border:1px solid var(--border);
+    border-radius:8px;
+    padding:10px 12px;
+  }
+  .stat .n{
+    font-family:'Space Grotesk', sans-serif;
+    font-size:22px;
+    font-weight:600;
+    display:block;
+    line-height:1.2;
+  }
+  .stat .k{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:10.5px;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+    color:var(--muted);
+  }
+  .stat.warn .n{ color:var(--danger); }
+  .stat.good .n{ color:var(--neutral); }
+
+  /* ---------- Source doc render ---------- */
+  .srcbox{
+    background:var(--panel-2);
+    border:1px solid var(--border);
+    border-radius:8px;
+    padding:16px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12.5px;
+    line-height:1.75;
+    max-height:300px;
+    overflow-y:auto;
+    white-space:pre-wrap;
+    word-break:break-word;
+  }
+  .srcbox .head{ color:var(--neutral); font-weight:600; }
+  .cut{
+    display:inline-block;
+    width:2px; height:14px;
+    background:var(--algo);
+    vertical-align:-2px;
+    margin:0 1px;
+  }
+
+  /* ---------- Chunk cards ---------- */
+  .chunk-card{
+    border:1px solid var(--border);
+    border-radius:8px;
+    background:var(--panel-2);
+    padding:12px 14px;
+    margin-bottom:10px;
+  }
+  .chunk-card.sel{ border-color:var(--ai); box-shadow:0 0 0 3px var(--ai-dim); }
+  .chunk-head{
+    display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+    margin-bottom:8px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:.05em;
+    text-transform:uppercase;
+    color:var(--muted);
+  }
+  .chunk-head .cid{ color:var(--text); }
+  .badge{
+    padding:2px 7px; border-radius:5px; font-size:10.5px;
+    border:1px solid var(--border);
+  }
+  .badge.sec{ color:var(--neutral); border-color:var(--neutral-dim); background:var(--neutral-dim); }
+  .badge.ov{ color:var(--algo); border-color:var(--algo-dim); background:var(--algo-dim); }
+  .badge.brk{ color:var(--danger); border-color:var(--danger-dim); background:var(--danger-dim); }
+  .chunk-body{ font-size:13px; line-height:1.65; }
+  .ov-word{ background:var(--algo-dim); border-radius:2px; padding:0 1px; }
+
+  /* ---------- Embed stage ---------- */
+  .vecbar-row{ display:flex; align-items:flex-end; gap:3px; height:58px; margin:10px 0 4px; }
+  .vecbar{ flex:1; background:var(--ai); border-radius:2px 2px 0 0; opacity:.85; }
+  .embed-row{
+    border-bottom:1px solid var(--border);
+    padding:10px 0 12px;
+  }
+  .embed-row:last-child{ border-bottom:none; }
+  .embed-row .meta{
+    display:flex; justify-content:space-between; gap:10px;
+    font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--muted);
+  }
+  .embed-row .meta b{ color:var(--text); }
+  .snip{ font-size:12px; color:var(--muted); margin-top:4px; }
+
+  /* ---------- Store / DB table ---------- */
+  .db-scroll{ overflow-x:auto; }
+  .db{
+    width:100%;
+    min-width:660px;
+    border-collapse:collapse;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11.5px;
+  }
+  .db th{
+    text-align:left;
+    color:var(--muted);
+    font-weight:500;
+    font-size:10.5px;
+    letter-spacing:.07em;
+    text-transform:uppercase;
+    padding:0 10px 8px 0;
+    border-bottom:1px solid var(--border);
+    white-space:nowrap;
+  }
+  .db td{
+    padding:9px 10px 9px 0;
+    border-bottom:1px solid var(--border);
+    vertical-align:top;
+  }
+  .db tr:last-child td{ border-bottom:none; }
+  .db tr.row-click{ cursor:pointer; }
+  .db tr.row-click:hover td{ background:var(--panel-2); }
+  .col-id{ color:var(--text); white-space:nowrap; }
+  .col-vec{ color:var(--ai); white-space:nowrap; }
+  .col-txt{ color:var(--text); font-family:'Inter',sans-serif; font-size:12.5px; min-width:240px; }
+  .col-meta{ color:var(--muted); white-space:nowrap; }
+  .spark{ display:inline-flex; align-items:flex-end; gap:1px; height:16px; vertical-align:-3px; margin-right:7px; }
+  .spark i{ width:2px; background:var(--ai); display:inline-block; border-radius:1px; }
+  .expand{
+    background:var(--panel-2);
+    border-left:2px solid var(--ai);
+    padding:12px 14px;
+    font-size:12px;
+    color:var(--muted);
+    line-height:1.7;
+  }
+  .expand b{ color:var(--text); }
+  .expand .nums{ color:var(--ai); word-break:break-all; font-size:11px; }
+
+  .callout{
+    margin-top:16px;
+    border:1px solid var(--border);
+    border-left:2px solid var(--neutral);
+    border-radius:0 8px 8px 0;
+    background:var(--panel-2);
+    padding:12px 14px;
+    font-size:12.5px;
+    color:var(--muted);
+  }
+  .callout b{ color:var(--text); }
+
+  .copy-btn{
+    background:none;
+    border:1px solid var(--border);
+    color:var(--muted);
+    padding:8px 14px;
+    border-radius:8px;
+    font-size:12.5px;
+    margin-top:14px;
+  }
+  .copy-btn:hover{ color:var(--text); border-color:var(--neutral); }
+
+  footer{
+    margin-top:50px;
+    padding-top:20px;
+    border-top:1px solid var(--border);
+    font-size:12px;
+    color:var(--muted);
+  }
+  footer a{ color:var(--neutral); }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ transition:none !important; animation:none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">Context Engineering · RAG · Phase 1</div>
+    <h1>Chunking &amp; Indexing Simulator</h1>
+    <p>Paste any document, choose a splitting strategy, and set chunk size and overlap. Watch the text get cut, embedded into vectors, and written into a vector store — with the real cost of every knob visible as you turn it.</p>
+  </header>
+
+  <div class="controls">
+    <label class="ctrl-label" for="docInput">Source document</label>
+    <textarea id="docInput" spellcheck="false"></textarea>
+    <div class="chips">
+      <span class="ctrl-label" style="margin:0 4px 0 0;">Load sample</span>
+      <button class="chip" data-sample="policy">Structured policy doc</button>
+      <button class="chip" data-sample="narrative">Flat narrative (no headings)</button>
+      <button class="chip" data-sample="guide">Product user guide</button>
+      <button class="chip" data-sample="clear">Clear</button>
+    </div>
+
+    <div class="knobs">
+      <div>
+        <label class="ctrl-label" for="sizeRange">Chunk size <span class="knob-val" id="sizeVal">80 words</span></label>
+        <input type="range" id="sizeRange" min="15" max="250" step="5" value="80">
+        <div class="vec-caption" id="sizeHint">≈ 104 tokens</div>
+      </div>
+      <div>
+        <label class="ctrl-label" for="ovRange">Overlap <span class="knob-val" id="ovVal">30 words</span></label>
+        <input type="range" id="ovRange" min="0" max="80" step="5" value="30">
+        <div class="vec-caption" id="ovHint">38% of chunk size</div>
+      </div>
+      <div>
+        <label class="ctrl-label">Splitting strategy</label>
+        <div class="strat-opts" id="stratOpts">
+          <button class="strat" data-strat="fixed"><b>Fixed-size window</b><span>Cuts on word count. Ignores meaning. The naive baseline.</span></button>
+          <button class="strat on" data-strat="sentence"><b>Sentence-aware</b><span>Packs whole sentences up to the limit. Never cuts mid-sentence.</span></button>
+          <button class="strat" data-strat="structure"><b>Structure-aware</b><span>Respects headings first, then packs sentences inside each section.</span></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="run-row">
+      <button id="runBtn">Run indexing ▶</button>
+      <span class="live-note">After the first run, every knob updates the current stage live.</span>
+    </div>
+  </div>
+
+  <div class="legend">
+    <span><span class="dot ai"></span> AI / model-driven step</span>
+    <span><span class="dot algo"></span> Algorithmic / deterministic step</span>
+    <span><span class="dot neutral"></span> Assembly step (no computation)</span>
+  </div>
+
+  <div class="rail-scroll">
+    <div class="rail" id="rail">
+      <button class="node neutral" data-stage="source" disabled><span class="core"></span><span class="label">01<br>Source Doc</span></button>
+      <button class="node algo" data-stage="split" disabled><span class="core"></span><span class="label">02<br>Split</span></button>
+      <button class="node algo" data-stage="chunks" disabled><span class="core"></span><span class="label">03<br>Chunks + Overlap</span></button>
+      <button class="node ai" data-stage="embed" disabled><span class="core"></span><span class="label">04<br>Embed</span></button>
+      <button class="node neutral" data-stage="store" disabled><span class="core"></span><span class="label">05<br>Vector Store</span></button>
+    </div>
+  </div>
+
+  <div class="stage-panel">
+    <div class="stage-info" id="stageInfo"></div>
+    <div class="stage-viz" id="stageViz">
+      <div class="empty-state">Load a sample or paste your own text, then click "Run indexing" to begin.<br>Each stage lights up in order — click any completed stage to re-inspect it.</div>
+    </div>
+  </div>
+
+  <footer>
+    Chunk size is measured in <b>words</b> for legibility; the token estimate uses the common ≈1.3 tokens-per-word ratio for English prose. Embeddings use a simplified feature-hashing trick — a real technique, but far smaller and cruder than a transformer embedding model — so the vector maths is genuine and runs entirely in your browser. No API key, no network calls. The 24 dimensions here stand in for the 768–3072 a production model would produce.
+  </footer>
+
+</div>
+
+<script>
+(function(){
+  const EMBED_DIM = 24;
+  const TOK_RATIO = 1.3;
+
+  /* ---------------- samples ---------------- */
+  const SAMPLES = {
+    policy:
+`# Consumer Data Right — Consent Overview
+The Consumer Data Right gives individuals the legal right to direct their banking data to be shared with accredited recipients. Consent must be explicit, informed, and time-bound. A consumer can withdraw consent at any point without penalty.
+
+# Collection Consent
+An accredited data recipient must state exactly which data clusters it will collect. Collection consent expires after twelve months at the most. The recipient must present the expiry date to the consumer before the consumer authorises the request.
+
+# Use Consent
+Use consent is separate from collection consent. Data collected for one stated purpose cannot be reused for a different purpose without a fresh consent. Deidentified data may be retained only where the consumer has agreed to it in a distinct step.
+
+# Withdrawal and Deletion
+Withdrawal must be as easy as giving consent. On withdrawal, the recipient must either delete the redundant data or deidentify it, according to the election the consumer made at the start. The recipient must notify the data holder within a reasonable period.`,
+
+    narrative:
+`Lenders have always faced the same core problem. They must decide whether a person will repay a loan, using only what they can observe today. For decades the answer came from a credit bureau file, which records past borrowing and past repayment. That file works well for people who have borrowed before. It works badly for everyone else. A recent migrant, a young graduate, or someone who has always paid in cash will have a thin file or no file at all, and a thin file reads as risk even where none exists. Alternative credit scoring tries to close that gap. Instead of asking what a person has borrowed, it asks how a person behaves. Rental payments made on time for three years say something real. So do utility bills, telco accounts, and the rhythm of a bank transaction feed. A stable salary landing on the same day each fortnight is a strong signal. So is a savings balance that never dips below a floor. The difficulty is that these signals are noisy and unevenly available, and a model trained on them can quietly encode bias that a bureau score would not. Regulators therefore expect lenders to explain any decision the model makes, which pushes teams towards simpler models than the data would otherwise support.`,
+
+    guide:
+`# Getting started
+Create your workspace from the dashboard. Give it a name and pick a region. The region cannot be changed later, so choose the one closest to your users.
+
+# Connecting a data source
+Open Settings, then Integrations. Select your provider and paste the API key. The connection test runs automatically. If the test fails, check that the key has read scope on the accounts endpoint.
+
+# Setting up alerts
+Alerts are defined per metric. Choose a metric, set a threshold, and pick a delivery channel. Email and Slack are supported. A single alert can have several channels. Alerts fire at most once per hour to prevent flooding.
+
+# Troubleshooting
+If data stops arriving, first check the integration status light on the dashboard. Amber means the last sync was late. Red means the connection is broken and needs a new key. Historic data is backfilled automatically once a broken connection is restored.`
+  };
+
+  /* ---------------- embedding (same maths as the retrieval simulator) ---------------- */
+  function tokenize(text){
+    return text.toLowerCase().replace(/[^a-z0-9\s]/g," ").split(/\s+/).filter(Boolean);
+  }
+  function hashToken(tok){
+    let h = 2166136261;
+    for(let i=0;i<tok.length;i++){ h ^= tok.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return Math.abs(h);
+  }
+  function embed(text){
+    const vec = new Array(EMBED_DIM).fill(0);
+    tokenize(text).forEach(tok=>{
+      const idx = hashToken(tok) % EMBED_DIM;
+      vec[idx] += 1;
+    });
+    const norm = Math.sqrt(vec.reduce((s,v)=>s+v*v,0)) || 1;
+    return vec.map(v=>v/norm);
+  }
+
+  /* ---------------- document parsing ---------------- */
+  // words: [{w, s, e}] with char offsets
+  function parseWords(text){
+    const out = []; const re = /\S+/g; let m;
+    while((m = re.exec(text)) !== null) out.push({ w:m[0], s:m.index, e:m.index+m[0].length });
+    return out;
+  }
+
+  // blocks: paragraphs split on blank lines; heading if the line starts with #
+  function parseBlocks(text, words){
+    const blocks = [];
+    const re = /[^\n]+(?:\n(?!\s*\n)[^\n]+)*/g; let m;
+    while((m = re.exec(text)) !== null){
+      const raw = m[0];
+      if(!raw.trim()) continue;
+      blocks.push({ raw, cs:m.index, ce:m.index+raw.length, isHeading:/^\s*#{1,6}\s/.test(raw) });
+    }
+    // map char range -> word index range, and assign a section title
+    let sectionTitle = "Body", sectionId = 0, seenHeading = false;
+    blocks.forEach(b => {
+      b.wStart = words.findIndex(w => w.s >= b.cs);
+      let last = -1;
+      for(let i=0;i<words.length;i++) if(words[i].e <= b.ce && words[i].s >= b.cs) last = i;
+      b.wEnd = last + 1;
+      if(b.isHeading){
+        seenHeading = true;
+        sectionTitle = b.raw.replace(/^\s*#{1,6}\s*/,"").trim();
+        sectionId++;
+      }
+      b.section = sectionTitle;
+      b.sectionId = seenHeading ? sectionId : 0;
+    });
+    return blocks.filter(b => b.wStart >= 0 && b.wEnd > b.wStart);
+  }
+
+  // sentences within each block: word index ranges
+  function parseSentences(words, blocks){
+    const sents = [];
+    blocks.forEach(b => {
+      if(b.isHeading){
+        sents.push({ wStart:b.wStart, wEnd:b.wEnd, section:b.section, sectionId:b.sectionId, isHeading:true });
+        return;
+      }
+      let start = b.wStart;
+      for(let i=b.wStart;i<b.wEnd;i++){
+        const isEnd = /[.!?][")\]]?$/.test(words[i].w);
+        if(isEnd || i === b.wEnd-1){
+          sents.push({ wStart:start, wEnd:i+1, section:b.section, sectionId:b.sectionId, isHeading:false });
+          start = i+1;
+        }
+      }
+    });
+    return sents.filter(s => s.wEnd > s.wStart);
+  }
+
+  /* ---------------- chunking strategies ---------------- */
+  function chunkFixed(words, size, overlap){
+    const out = [];
+    const step = Math.max(1, size - overlap);
+    for(let i=0;i<words.length;i+=step){
+      const end = Math.min(i + size, words.length);
+      out.push({ start:i, end, section:"—" });
+      if(end >= words.length) break;
+    }
+    return out;
+  }
+
+  function packSentences(sents, size, overlap){
+    const out = [];
+    if(!sents.length) return out;
+    let i = 0, guard = 0;
+    while(i < sents.length && guard++ < 5000){
+      let j = i, count = 0;
+      while(j < sents.length){
+        const len = sents[j].wEnd - sents[j].wStart;
+        if(count + len > size && j > i) break;
+        count += len; j++;
+      }
+      out.push({ start:sents[i].wStart, end:sents[j-1].wEnd, section:sents[i].section });
+      if(j >= sents.length) break;
+      let back = j - 1, ov = 0;
+      while(back > i){
+        const len = sents[back].wEnd - sents[back].wStart;
+        if(ov + len > overlap) break;
+        ov += len; back--;
+      }
+      const nextI = Math.max(i + 1, back + 1);
+      i = nextI >= j ? j : nextI;
+    }
+    return out;
+  }
+
+  function chunkSentence(sents, size, overlap){
+    return packSentences(sents, size, overlap);
+  }
+
+  function chunkStructure(sents, size, overlap){
+    const groups = new Map();
+    sents.forEach(s => {
+      if(!groups.has(s.sectionId)) groups.set(s.sectionId, []);
+      groups.get(s.sectionId).push(s);
+    });
+    let out = [];
+    [...groups.keys()].sort((a,b)=>a-b).forEach(k => {
+      out = out.concat(packSentences(groups.get(k), size, overlap));
+    });
+    return out.sort((a,b) => a.start - b.start);
+  }
+
+  /* ---------------- state ---------------- */
+  const STAGE_ORDER = ["source","split","chunks","embed","store"];
+  const STAGE_META = {
+    source: { tag:"neutral", label:"Assembly", title:"01 · Source document",
+      desc:"The raw document before anything is done to it. Headings are detected here — they are what a structure-aware splitter uses later.",
+      pin:"Nothing intelligent happens yet. This is just text with boundaries the splitter can see." },
+    split:  { tag:"algo", label:"Algorithmic", title:"02 · Split",
+      desc:"The chosen strategy decides where the cuts fall. This is pure logic — no model is involved, no API call is made. Amber marks show every cut point.",
+      pin:"Strategy choice is the highest-leverage decision in the whole pipeline. A bad split cannot be rescued by a better model downstream." },
+    chunks: { tag:"algo", label:"Algorithmic", title:"03 · Chunks + overlap",
+      desc:"The resulting chunks, with overlapping words highlighted. Overlap exists so an idea that straddles a boundary still appears whole in at least one chunk.",
+      pin:"Overlap is duplicated storage. You pay for it in index size and retrieval noise, so it buys context — it is not free." },
+    embed:  { tag:"ai", label:"AI-driven", title:"04 · Embed",
+      desc:"Each chunk is converted into a dense numeric vector by an embedding model. This is the only model call in the whole indexing phase.",
+      pin:"Whatever model you use here, you must use the same one at query time. Mismatched models produce incomparable vectors and retrieval returns noise." },
+    store:  { tag:"neutral", label:"Assembly", title:"05 · Vector store",
+      desc:"Each row written to the database. Note what a row actually holds: the vector, the original chunk text, and the metadata.",
+      pin:"The vector is only the lookup key. The text is what gets sent to the LLM. The metadata is what makes date and source filters possible." }
+  };
+
+  let state = {
+    text:"", words:[], blocks:[], sents:[],
+    strategy:"sentence", size:80, overlap:30,
+    chunks:[], computed:false, currentStage:null, expanded:null
+  };
+
+  /* ---------------- compute ---------------- */
+  function computeAll(){
+    const text = document.getElementById("docInput").value;
+    state.text = text;
+    state.words = parseWords(text);
+    state.blocks = parseBlocks(text, state.words);
+    state.sents  = parseSentences(state.words, state.blocks);
+
+    const size = state.size;
+    const ov = Math.min(state.overlap, size - 1);
+
+    let raw;
+    if(state.strategy === "fixed")      raw = chunkFixed(state.words, size, ov);
+    else if(state.strategy === "sentence") raw = chunkSentence(state.sents, size, ov);
+    else                                 raw = chunkStructure(state.sents, size, ov);
+
+    state.chunks = raw.map((c, i) => {
+      const wordSlice = state.words.slice(c.start, c.end);
+      const txt = state.text.slice(
+        wordSlice.length ? wordSlice[0].s : 0,
+        wordSlice.length ? wordSlice[wordSlice.length-1].e : 0
+      ).replace(/\s+/g," ").trim();
+      const startsMid = !startsSentence(c.start);
+      const endsMid   = !endsSentence(c.end);
+      return {
+        id: "C" + String(i+1).padStart(2,"0"),
+        idx: i,
+        start: c.start,
+        end: c.end,
+        section: c.section || "—",
+        text: txt,
+        words: c.end - c.start,
+        tokens: Math.round((c.end - c.start) * TOK_RATIO),
+        chars: txt.length,
+        broken: startsMid || endsMid,
+        vec: embed(txt)
+      };
+    }).filter(c => c.words > 0);
+
+    // overlap ranges against neighbours
+    state.chunks.forEach((c, i) => {
+      const prev = state.chunks[i-1], next = state.chunks[i+1];
+      c.ovHead = prev && prev.end > c.start ? Math.min(prev.end, c.end) : c.start;
+      c.ovTail = next && next.start < c.end ? Math.max(next.start, c.start) : c.end;
+      c.ovWords = (c.ovHead - c.start) + (c.end - c.ovTail);
+    });
+
+    state.computed = true;
+  }
+
+  function startsSentence(wi){
+    if(wi === 0) return true;
+    return state.sents.some(s => s.wStart === wi);
+  }
+  function endsSentence(we){
+    if(we >= state.words.length) return true;
+    return state.sents.some(s => s.wEnd === we);
+  }
+
+  function stats(){
+    const cs = state.chunks;
+    const stored = cs.reduce((s,c)=>s+c.words,0);
+    const unique = state.words.length || 1;
+    const dupPct = Math.max(0, Math.round(((stored - unique) / unique) * 100));
+    const avg = cs.length ? Math.round(stored / cs.length) : 0;
+    const broken = cs.filter(c=>c.broken).length;
+    return { count:cs.length, avg, dupPct, broken, stored, unique };
+  }
+
+  /* ---------------- render helpers ---------------- */
+  function escapeHtml(str){
+    return String(str).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  }
+  function sparkline(vec){
+    return `<span class="spark">${vec.map(v=>`<i style="height:${Math.max(2, v*16)}px"></i>`).join("")}</span>`;
+  }
+  function statsHtml(){
+    const s = stats();
+    return `
+      <div class="stats">
+        <div class="stat"><span class="n">${s.count}</span><span class="k">chunks</span></div>
+        <div class="stat"><span class="n">${s.avg}</span><span class="k">avg words</span></div>
+        <div class="stat ${s.dupPct > 40 ? "warn" : "good"}"><span class="n">${s.dupPct}%</span><span class="k">storage overhead</span></div>
+        <div class="stat ${s.broken > 0 ? "warn" : "good"}"><span class="n">${s.broken}</span><span class="k">broken sentences</span></div>
+        <div class="stat"><span class="n">${s.count}</span><span class="k">vectors written</span></div>
+      </div>`;
+  }
+
+  /* ---------------- stage renderers ---------------- */
+  function renderStageInfo(key){
+    const m = STAGE_META[key];
+    document.getElementById("stageInfo").innerHTML = `
+      <span class="stage-tag ${m.tag}">${m.label}</span>
+      <h2>${m.title}</h2>
+      <p>${m.desc}</p>
+      <div class="pin">${m.pin}</div>`;
+  }
+
+  function renderStage(key){
+    state.currentStage = key;
+    renderStageInfo(key);
+    const viz = document.getElementById("stageViz");
+
+    if(!state.words.length){
+      viz.innerHTML = `<div class="empty-state">No text to index. Paste a document or load a sample above.</div>`;
+      return;
+    }
+
+    if(key === "source"){
+      const headings = state.blocks.filter(b=>b.isHeading).length;
+      const body = state.blocks.map(b =>
+        b.isHeading
+          ? `<span class="head">${escapeHtml(b.raw.trim())}</span>`
+          : escapeHtml(b.raw.trim())
+      ).join("\n\n");
+      viz.innerHTML = `
+        <div class="stats">
+          <div class="stat"><span class="n">${state.words.length}</span><span class="k">words</span></div>
+          <div class="stat"><span class="n">${Math.round(state.words.length*TOK_RATIO)}</span><span class="k">est. tokens</span></div>
+          <div class="stat"><span class="n">${state.sents.length}</span><span class="k">sentences</span></div>
+          <div class="stat ${headings ? "good" : "warn"}"><span class="n">${headings}</span><span class="k">headings found</span></div>
+        </div>
+        <div class="srcbox">${body}</div>
+        ${headings === 0 ? `<div class="callout">No headings detected, so <b>structure-aware splitting has nothing to respect</b> and will behave the same as sentence-aware. This is exactly the situation where chunking quality drops — the document gives the splitter no signal about where ideas begin and end.</div>` : ``}`;
+      return;
+    }
+
+    if(key === "split"){
+      const cutSet = new Set(state.chunks.map(c => c.start).filter(i => i > 0));
+      let html = "";
+      state.words.forEach((w, i) => {
+        if(cutSet.has(i)) html += `<span class="cut" title="chunk boundary"></span> `;
+        html += escapeHtml(w.w) + " ";
+      });
+      const stratName = { fixed:"Fixed-size window", sentence:"Sentence-aware", structure:"Structure-aware" }[state.strategy];
+      viz.innerHTML = `
+        ${statsHtml()}
+        <div class="vec-caption" style="margin-bottom:10px;">
+          <b style="color:var(--algo)">${stratName}</b> · size ${state.size} words · overlap ${state.overlap} words · amber bars mark where each new chunk begins
+        </div>
+        <div class="srcbox">${html}</div>
+        ${state.strategy === "fixed" && stats().broken > 0
+          ? `<div class="callout"><b>${stats().broken} chunks start or end mid-sentence.</b> A fixed window has no idea what a sentence is. The fragment still gets embedded, and a fragment embeds to a vector that means something slightly different from the idea it came from.</div>`
+          : ``}`;
+      return;
+    }
+
+    if(key === "chunks"){
+      const cards = state.chunks.map(c => {
+        let body = "";
+        for(let i=c.start;i<c.end;i++){
+          const isOv = i < c.ovHead || i >= c.ovTail;
+          const w = escapeHtml(state.words[i].w);
+          body += isOv ? `<span class="ov-word">${w}</span> ` : w + " ";
+        }
+        return `
+          <div class="chunk-card">
+            <div class="chunk-head">
+              <span class="cid">${c.id}</span>
+              <span class="badge">${c.words} words · ~${c.tokens} tok</span>
+              ${c.section !== "—" ? `<span class="badge sec">${escapeHtml(c.section)}</span>` : ``}
+              ${c.ovWords > 0 ? `<span class="badge ov">${c.ovWords} overlap</span>` : ``}
+              ${c.broken ? `<span class="badge brk">cut mid-sentence</span>` : ``}
+            </div>
+            <div class="chunk-body">${body}</div>
+          </div>`;
+      }).join("");
+      viz.innerHTML = `
+        ${statsHtml()}
+        <div class="vec-caption" style="margin-bottom:10px;">Amber words are duplicated into the neighbouring chunk — that is the overlap doing its job.</div>
+        ${cards}
+        ${state.overlap > 0 && state.chunks.every(c => c.ovWords === 0) && state.strategy !== "fixed"
+          ? `<div class="callout"><b>You asked for ${state.overlap} words of overlap and got none.</b> Sentence-aware and structure-aware splitters can only overlap in <b>whole sentences</b> — a partial sentence would defeat the point of not cutting one. Every sentence here is longer than ${state.overlap} words, so no sentence fits inside the budget. Raise the overlap slider until one does, or switch to a fixed window, which will happily cut anywhere.</div>`
+          : `<div class="callout"><b>Turn overlap to 0</b> and watch the ideas that straddle a boundary get orphaned. <b>Turn it up past half the chunk size</b> and watch storage overhead climb while near-identical chunks start competing with each other at retrieval time.</div>`}`;
+      return;
+    }
+
+    if(key === "embed"){
+      const rows = state.chunks.map(c => `
+        <div class="embed-row">
+          <div class="meta"><b>${c.id}</b><span>${EMBED_DIM}-dim vector · ${c.words} words in</span></div>
+          <div class="vecbar-row">${c.vec.map(v=>`<div class="vecbar" style="height:${Math.max(3, v*100)}%"></div>`).join("")}</div>
+          <div class="snip">${escapeHtml(c.text.slice(0,120))}${c.text.length>120?"…":""}</div>
+        </div>`).join("");
+      viz.innerHTML = `
+        ${statsHtml()}
+        <div class="vec-caption" style="margin-bottom:10px;">${state.chunks.length} model calls — one per chunk. This is the only step in indexing that costs money.</div>
+        ${rows}
+        <div class="callout">Chunks that overlap heavily produce <b>near-identical vectors</b>. Compare the bar patterns of adjacent chunks as you raise the overlap slider — that similarity is what causes duplicate results in the shortlist later.</div>`;
+      return;
+    }
+
+    if(key === "store"){
+      const rows = state.chunks.map(c => {
+        const expanded = state.expanded === c.id;
+        const main = `
+          <tr class="row-click" data-cid="${c.id}">
+            <td class="col-id">${c.id}</td>
+            <td class="col-vec">${sparkline(c.vec)}[${c.vec.slice(0,3).map(v=>v.toFixed(2)).join(", ")}, …]</td>
+            <td class="col-txt">${escapeHtml(c.text.slice(0,90))}${c.text.length>90?"…":""}</td>
+            <td class="col-meta">
+              section: ${escapeHtml(c.section)}<br>
+              words: ${c.words} · chars: ${c.chars}<br>
+              strategy: ${state.strategy} · pos: ${c.idx+1}/${state.chunks.length}
+            </td>
+          </tr>`;
+        const exp = expanded ? `
+          <tr><td colspan="4" style="padding:0 0 10px;">
+            <div class="expand">
+              <b>Full chunk text</b><br>${escapeHtml(c.text)}<br><br>
+              <b>Full ${EMBED_DIM}-dimension vector</b><br>
+              <span class="nums">[${c.vec.map(v=>v.toFixed(3)).join(", ")}]</span>
+            </div>
+          </td></tr>` : ``;
+        return main + exp;
+      }).join("");
+
+      viz.innerHTML = `
+        ${statsHtml()}
+        <div class="vec-caption" style="margin-bottom:10px;">Click any row to expand the full text and the full vector.</div>
+        <div class="db-scroll">
+          <table class="db">
+            <thead><tr><th>id</th><th>vector (the lookup key)</th><th>text (what reaches the LLM)</th><th>metadata (what filters run on)</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+        <div class="callout">A vector store row is <b>not just an embedding</b>. It is three things: the vector finds the row, the text feeds the prompt, and the metadata lets you filter before you ever search — which is how a query like "only documents from last quarter" actually works.</div>
+        <button class="copy-btn" id="copyBtn">Copy all chunks as JSON</button>`;
+
+      viz.querySelectorAll("tr.row-click").forEach(tr => {
+        tr.addEventListener("click", () => {
+          state.expanded = state.expanded === tr.dataset.cid ? null : tr.dataset.cid;
+          renderStage("store");
+        });
+      });
+      const cb = document.getElementById("copyBtn");
+      if(cb) cb.addEventListener("click", () => {
+        const payload = state.chunks.map(c => ({
+          id:c.id, text:c.text,
+          metadata:{ section:c.section, words:c.words, chars:c.chars, position:c.idx+1, strategy:state.strategy },
+          vector:c.vec.map(v => +v.toFixed(4))
+        }));
+        navigator.clipboard.writeText(JSON.stringify(payload, null, 2)).then(() => {
+          cb.textContent = "Copied ✓ — paste into the retrieval simulator";
+          setTimeout(()=>{ cb.textContent = "Copy all chunks as JSON"; }, 2200);
+        });
+      });
+      return;
+    }
+  }
+
+  /* ---------------- rail control ---------------- */
+  function setRailEnabled(on){
+    document.querySelectorAll(".node").forEach(n => n.disabled = !on);
+  }
+  function setActiveNode(key){
+    document.querySelectorAll(".node").forEach(n => {
+      n.classList.remove("active");
+      if(STAGE_ORDER.indexOf(n.dataset.stage) < STAGE_ORDER.indexOf(key)) n.classList.add("done");
+    });
+    const node = document.querySelector(`.node[data-stage="${key}"]`);
+    if(node) node.classList.add("active","done");
+  }
+
+  function runPipeline(){
+    if(!document.getElementById("docInput").value.trim()){
+      document.getElementById("docInput").focus();
+      return;
+    }
+    state.expanded = null;
+    computeAll();
+    setRailEnabled(true);
+    document.querySelectorAll(".node").forEach(n => n.classList.remove("done","active"));
+    const btn = document.getElementById("runBtn");
+    btn.disabled = true;
+    let i = 0;
+    (function step(){
+      if(i >= STAGE_ORDER.length){ btn.disabled = false; return; }
+      const key = STAGE_ORDER[i];
+      setActiveNode(key);
+      renderStage(key);
+      i++;
+      setTimeout(step, 850);
+    })();
+  }
+
+  function liveUpdate(){
+    if(!state.computed) return;
+    state.expanded = null;
+    computeAll();
+    renderStage(state.currentStage || "chunks");
+  }
+
+  /* ---------------- wiring ---------------- */
+  const sizeRange = document.getElementById("sizeRange");
+  const ovRange   = document.getElementById("ovRange");
+
+  function syncKnobs(){
+    state.size = +sizeRange.value;
+    ovRange.max = Math.max(0, state.size - 5);
+    if(+ovRange.value > +ovRange.max) ovRange.value = ovRange.max;
+    state.overlap = +ovRange.value;
+    document.getElementById("sizeVal").textContent = state.size + " words";
+    document.getElementById("sizeHint").textContent = "≈ " + Math.round(state.size*TOK_RATIO) + " tokens";
+    document.getElementById("ovVal").textContent = state.overlap + " words";
+    document.getElementById("ovHint").textContent =
+      Math.round((state.overlap / state.size) * 100) + "% of chunk size" +
+      (state.overlap === 0 ? " · boundaries are hard cuts" : (state.overlap / state.size > 0.5 ? " · heavy duplication" : ""));
+  }
+
+  sizeRange.addEventListener("input", () => { syncKnobs(); liveUpdate(); });
+  ovRange.addEventListener("input",  () => { syncKnobs(); liveUpdate(); });
+
+  document.querySelectorAll(".strat").forEach(b => {
+    b.addEventListener("click", () => {
+      document.querySelectorAll(".strat").forEach(x => x.classList.remove("on"));
+      b.classList.add("on");
+      state.strategy = b.dataset.strat;
+      liveUpdate();
+    });
+  });
+
+  document.querySelectorAll(".chip").forEach(c => {
+    c.addEventListener("click", () => {
+      const k = c.dataset.sample;
+      document.getElementById("docInput").value = k === "clear" ? "" : SAMPLES[k];
+      if(k !== "clear") runPipeline();
+    });
+  });
+
+  document.getElementById("docInput").addEventListener("input", () => {
+    clearTimeout(window.__t);
+    window.__t = setTimeout(liveUpdate, 400);
+  });
+
+  document.getElementById("runBtn").addEventListener("click", runPipeline);
+
+  document.querySelectorAll(".node").forEach(n => {
+    n.addEventListener("click", () => {
+      if(n.disabled) return;
+      setActiveNode(n.dataset.stage);
+      renderStage(n.dataset.stage);
+    });
+  });
+
+  // boot
+  syncKnobs();
+  document.getElementById("docInput").value = SAMPLES.policy;
+})();
+</script>
+</body>
+</html>
