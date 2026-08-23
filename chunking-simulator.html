@@ -93,6 +93,15 @@
     margin:0;
   }
 
+  /* ---------- Disclaimer ---------- */
+  .disclaimer{
+    margin-top:20px; border:1px solid var(--border); border-left:2px solid var(--algo);
+    border-radius:0 8px 8px 0; background:var(--panel-2);
+    padding:14px 16px; font-size:13px; color:var(--muted); max-width:860px; line-height:1.65;
+  }
+  .disclaimer b{ color:var(--text); }
+  .disclaimer p{ margin:0; }
+
   /* ---------- Controls ---------- */
   .controls{
     background:var(--panel);
@@ -496,16 +505,35 @@
   }
   .callout b{ color:var(--text); }
 
-  .copy-btn{
-    background:none;
-    border:1px solid var(--border);
-    color:var(--muted);
-    padding:8px 14px;
-    border-radius:8px;
-    font-size:12.5px;
-    margin-top:14px;
+  /* ---------- How to use ---------- */
+  .howto{
+    display:flex; flex-wrap:wrap; gap:6px 0; align-items:center;
+    background:var(--panel-2); border:1px solid var(--border); border-radius:8px;
+    padding:9px 14px; margin-bottom:16px;
+    font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--muted);
   }
-  .copy-btn:hover{ color:var(--text); border-color:var(--neutral); }
+  .howto b{ color:var(--neutral); font-weight:500; }
+  .howto .sep{ color:var(--border); padding:0 10px; }
+
+  /* ---------- Failure demo ---------- */
+  .fail-btn{
+    background:none; border:1px solid var(--danger); color:var(--danger);
+    padding:11px 16px; border-radius:8px; font-size:13px; font-weight:500;
+  }
+  .fail-btn:hover{ background:var(--danger-dim); }
+  .fail-btn:focus-visible{ outline:2px solid var(--danger); outline-offset:2px; }
+  .failnote{
+    display:none;
+    margin-top:20px; border:1px solid var(--border); border-left:2px solid var(--danger);
+    border-radius:0 8px 8px 0; background:var(--danger-dim);
+    padding:14px 16px; font-size:13px; color:var(--muted); line-height:1.65;
+  }
+  .failnote.on{ display:block; }
+  .failnote b{ color:var(--text); }
+  .failnote .tag{
+    font-family:'IBM Plex Mono', monospace; font-size:10.5px; letter-spacing:.08em;
+    text-transform:uppercase; color:var(--danger); display:block; margin-bottom:6px;
+  }
 
   footer{
     margin-top:50px;
@@ -525,11 +553,23 @@
 <div class="wrap">
 
   <header>
-    <a class="homelink" href="index.html">← All simulators</a>
+    <a class="homelink" href="index.html">← Home</a>
     <div class="eyebrow">RAG · Indexing</div>
     <h1>Chunking &amp; Indexing Simulator</h1>
     <p>Paste any document, choose a splitting strategy, and set chunk size and overlap. Watch the text get cut, embedded into vectors, and written into a vector store — with the real cost of every knob visible as you turn it.</p>
+
+    <div class="disclaimer">
+      <p><b>This happens before anyone asks a question.</b> A RAG system cannot search your documents directly. They
+      have to be split into chunks, turned into vectors, and stored first — and that has to finish before a single
+      question can be answered. This page is that step. What comes out of it is what the retrieval simulator searches.</p>
+    </div>
   </header>
+
+  <div class="howto">
+    <span><b>1</b> · Pick a document</span><span class="sep">→</span>
+    <span><b>2</b> · Set size, overlap and strategy</span><span class="sep">→</span>
+    <span><b>3</b> · Run, then click any stage to inspect it</span>
+  </div>
 
   <div class="controls">
     <label class="ctrl-label" for="docInput">Source document</label>
@@ -566,6 +606,7 @@
     <div class="run-row">
       <button id="runBtn">Run indexing ▶</button>
       <button class="ghost-btn" id="resetBtn">Reset</button>
+      <button class="fail-btn" id="failBtn">⚠ Show me a failure</button>
       <span class="live-note">After the first run, every knob updates the current stage live.</span>
     </div>
   </div>
@@ -584,6 +625,17 @@
       <button class="node ai" data-stage="embed" disabled><span class="core"></span><span class="label">04<br>Embed</span></button>
       <button class="node neutral" data-stage="store" disabled><span class="core"></span><span class="label">05<br>Vector Store</span></button>
     </div>
+  </div>
+
+  <div class="failnote" id="failNote">
+    <span class="tag">Failure demo</span>
+    <b>This is the naive way to split a document: cut every 80 words and move on.</b> Look at the broken-sentence
+    counter — three chunks now start or end in the middle of a sentence, marked in red. Overlap is set to zero as well,
+    so nothing bridges the cuts: an idea that spans a boundary is now split across two chunks and whole in neither.
+    <br><br>
+    Those fragments still get embedded. A half sentence produces a perfectly valid vector that means something slightly
+    different from the idea it was cut out of — and no model downstream can tell it was ever broken. Switch the strategy
+    to <b>sentence-aware</b> and watch the counter drop back to zero.
   </div>
 
   <div class="stage-panel">
@@ -1017,25 +1069,12 @@ If data stops arriving, first check the integration status light on the dashboar
           </table>
         </div>
         <div class="callout">A vector store row is <b>not just an embedding</b>. It is three things: the vector finds the row, the text feeds the prompt, and the metadata lets you filter before you ever search — which is how a query like "only documents from last quarter" actually works.</div>
-        <div class="callout" style="border-left-color:var(--ai);"><b>You have already used this.</b> Upload sources to NotebookLM and it does exactly what this page does. It splits each source into chunks, turns every chunk into a vector, and stores them with their text and metadata — a table like the one above. When you ask a question it turns your question into a vector too, finds the closest chunks, and writes the answer from them. The numbered citation chips in its replies <i>are</i> those chunks: click one and it jumps you to the exact passage, because the row kept the original text and its position. That is also why NotebookLM will not answer from outside your sources — there is nothing else in the store to find.</div>
-        <button class="copy-btn" id="copyBtn">Copy all chunks as JSON</button>`;
+        <div class="callout" style="border-left-color:var(--ai);"><b>You have already used this.</b> NotebookLM does exactly what this page does. It splits your sources into chunks, turns each chunk into a vector, and stores them with their text and position — a table like the one above. The numbered citation chips in its answers <i>are</i> those chunks: click one and it jumps straight to the passage it used. And it will not answer from outside your sources, because there is nothing else in the store to find.</div>`;
 
       viz.querySelectorAll("tr.row-click").forEach(tr => {
         tr.addEventListener("click", () => {
           state.expanded = state.expanded === tr.dataset.cid ? null : tr.dataset.cid;
           renderStage("store");
-        });
-      });
-      const cb = document.getElementById("copyBtn");
-      if(cb) cb.addEventListener("click", () => {
-        const payload = state.chunks.map(c => ({
-          id:c.id, text:c.text,
-          metadata:{ section:c.section, words:c.words, chars:c.chars, position:c.idx+1, strategy:state.strategy },
-          vector:c.vec.map(v => +v.toFixed(4))
-        }));
-        navigator.clipboard.writeText(JSON.stringify(payload, null, 2)).then(() => {
-          cb.textContent = "Copied ✓ — paste into the retrieval simulator to search your own chunks";
-          setTimeout(()=>{ cb.textContent = "Copy all chunks as JSON"; }, 2200);
         });
       });
       return;
@@ -1055,20 +1094,23 @@ If data stops arriving, first check the integration status light on the dashboar
     if(node) node.classList.add("active","done");
   }
 
-  function runPipeline(){
+  function runPipeline(opts){
+    opts = opts || {};
     if(!document.getElementById("docInput").value.trim()){
       document.getElementById("docInput").focus();
       return;
     }
+    if(!opts.keepNote) hideFailNote();
     state.expanded = null;
     computeAll();
     setRailEnabled(true);
     document.querySelectorAll(".node").forEach(n => n.classList.remove("done","active"));
     const btn = document.getElementById("runBtn");
     btn.disabled = true;
+    const stop = opts.land ? STAGE_ORDER.indexOf(opts.land) + 1 : STAGE_ORDER.length;
     let i = 0;
     (function step(){
-      if(i >= STAGE_ORDER.length){ btn.disabled = false; return; }
+      if(i >= stop){ btn.disabled = false; return; }
       const key = STAGE_ORDER[i];
       setActiveNode(key);
       renderStage(key);
@@ -1126,7 +1168,23 @@ If data stops arriving, first check the integration status light on the dashboar
     window.__t = setTimeout(liveUpdate, 400);
   });
 
-  document.getElementById("runBtn").addEventListener("click", runPipeline);
+  document.getElementById("runBtn").addEventListener("click", () => runPipeline());
+
+  // ---------- failure demo ----------
+  const failNote = document.getElementById("failNote");
+  function hideFailNote(){ failNote.classList.remove("on"); }
+
+  document.getElementById("failBtn").addEventListener("click", () => {
+    sizeRange.value = 80;
+    ovRange.value = 0;
+    document.querySelectorAll(".strat").forEach(x => x.classList.remove("on"));
+    document.querySelector('.strat[data-strat="fixed"]').classList.add("on");
+    state.strategy = "fixed";
+    syncKnobs();
+    document.getElementById("docInput").value = SAMPLES.policy;
+    failNote.classList.add("on");
+    runPipeline({ keepNote:true, land:"chunks" });
+  });
 
   document.getElementById("resetBtn").addEventListener("click", () => {
     sizeRange.value = 80;
@@ -1146,6 +1204,7 @@ If data stops arriving, first check the integration status light on the dashboar
     document.getElementById("stageViz").innerHTML =
       '<div class="empty-state">Load a sample or paste your own text, then click "Run indexing" to begin.<br>Each stage lights up in order — click any completed stage to re-inspect it.</div>';
     document.getElementById("runBtn").disabled = false;
+    hideFailNote();
   });
 
   document.querySelectorAll(".node").forEach(n => {

@@ -21,6 +21,7 @@
     --neutral: #4FD1C5;
     --neutral-dim: #4FD1C533;
     --danger: #E8637A;
+    --danger-dim: #E8637A26;
     --radius: 10px;
   }
 
@@ -62,30 +63,37 @@
   .ghost-btn:hover{ color:var(--text); border-color:var(--neutral); }
   .ghost-btn:focus-visible{ outline:2px solid var(--neutral); outline-offset:2px; }
 
-  /* ---------- Corpus switch ---------- */
-  .corpus{ padding-bottom:16px; margin-bottom:16px; border-bottom:1px solid var(--border); }
-  .corpus-tabs{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
-  .ctab{
-    background:var(--panel-2); border:1px solid var(--border); color:var(--muted);
-    border-radius:7px; padding:8px 13px; font-size:12.5px; text-align:left;
+  .chip-group-label{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--muted); }
+
+  /* ---------- How to use ---------- */
+  .howto{
+    display:flex; flex-wrap:wrap; gap:6px 0; align-items:center;
+    background:var(--panel-2); border:1px solid var(--border); border-radius:8px;
+    padding:9px 14px; margin-bottom:16px;
+    font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--muted);
   }
-  .ctab.on{ border-color:var(--neutral); color:var(--text); background:var(--neutral-dim); }
-  .ctab:hover{ border-color:var(--neutral); }
-  .ctab:focus-visible{ outline:2px solid var(--neutral); outline-offset:2px; }
-  .corpus-note{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--muted); }
-  #pastePanel{ display:none; margin-top:12px; }
-  #pastePanel.open{ display:block; }
-  #chunkInput{
-    width:100%; min-height:110px; resize:vertical;
-    background:var(--panel-2); border:1px solid var(--border); color:var(--text);
-    font-family:'IBM Plex Mono', monospace; font-size:12px; line-height:1.55;
-    padding:11px 13px; border-radius:8px; outline:none;
+  .howto b{ color:var(--neutral); font-weight:500; }
+  .howto .sep{ color:var(--border); padding:0 10px; }
+
+  /* ---------- Failure demo ---------- */
+  .fail-btn{
+    background:none; border:1px solid var(--danger); color:var(--danger);
+    padding:12px 18px; border-radius:8px; font-size:13px; font-weight:500;
   }
-  #chunkInput:focus-visible{ border-color:var(--ai); box-shadow:0 0 0 3px var(--ai-dim); }
-  .paste-row{ display:flex; gap:10px; align-items:center; margin-top:10px; flex-wrap:wrap; }
-  .loadmsg{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; }
-  .loadmsg.err{ color:var(--danger); }
-  .loadmsg.ok{ color:var(--neutral); }
+  .fail-btn:hover{ background:var(--danger-dim); }
+  .fail-btn:focus-visible{ outline:2px solid var(--danger); outline-offset:2px; }
+  .failnote{
+    display:none;
+    margin-top:20px; border:1px solid var(--border); border-left:2px solid var(--danger);
+    border-radius:0 8px 8px 0; background:var(--danger-dim);
+    padding:14px 16px; font-size:13px; color:var(--muted); line-height:1.65;
+  }
+  .failnote.on{ display:block; }
+  .failnote b{ color:var(--text); }
+  .failnote .tag{
+    font-family:'IBM Plex Mono', monospace; font-size:10.5px; letter-spacing:.08em;
+    text-transform:uppercase; color:var(--danger); display:block; margin-bottom:6px;
+  }
   .eyebrow{
     font-family:'IBM Plex Mono', monospace;
     font-size:12px;
@@ -133,6 +141,17 @@
   .disclaimer b{ color:var(--text); }
   .disclaimer p{ margin:0 0 10px; }
   .disclaimer p:last-child{ margin:0; }
+  .disc-sum{ display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; }
+  .disc-sum p{ flex:1 1 420px; margin:0; }
+  .disc-toggle{
+    background:none; border:1px solid var(--border); color:var(--muted);
+    font-family:'IBM Plex Mono', monospace; font-size:11.5px;
+    padding:4px 11px; border-radius:20px; white-space:nowrap;
+  }
+  .disc-toggle:hover{ color:var(--text); border-color:var(--algo); }
+  .disc-toggle:focus-visible{ outline:2px solid var(--algo); outline-offset:2px; }
+  .disc-more{ display:none; margin-top:12px; padding-top:12px; border-top:1px solid var(--border); }
+  .disc-more.open{ display:block; }
 
   /* ---------- Controls ---------- */
   .controls{
@@ -549,64 +568,54 @@
 <div class="wrap">
 
   <header>
-    <a class="homelink" href="index.html">← All simulators</a>
+    <a class="homelink" href="index.html">← Home</a>
     <div class="eyebrow">RAG · Retrieval</div>
     <h1>Query &amp; Retrieval Simulator</h1>
-    <p>Type a question, run it through the pipeline, and watch each stage compute its output live — real cosine similarity, real keyword scoring, no black boxes. The documents were chunked and embedded ahead of time, and you can swap them for your own chunks from the chunking simulator. Two searches run over every chunk — vector similarity and BM25 — and their results are merged.</p>
+    <p>Type a question, run it through the pipeline, and watch each stage compute its output live — real cosine similarity, real keyword scoring, no black boxes. The documents were chunked and embedded ahead of time. Two searches run over every chunk — vector similarity and BM25 — and their results are merged.</p>
 
     <div class="disclaimer">
-      <p><b>No LLM is called anywhere on this page.</b> There is no API key and no network request. That has one visible
-      consequence: the answer at the end is stitched together from the retrieved chunks rather than written. It will not
-      be phrased to fit your question, it will not summarise, and it will not join ideas together the way a real answer
-      would. Read it as raw material, not as output.</p>
+      <div class="disc-sum">
+        <p><b>The answer at the bottom is not written by a model</b> — it is the retrieved chunks stitched together.
+        Everything before it is real.</p>
+        <button class="disc-toggle" id="discToggle">what that means →</button>
+      </div>
+      <div class="disc-more" id="discMore">
+        <p><b>The answer at the bottom is not written by a model.</b> It is the retrieved chunks stitched together.
+        There is no LLM on this page — no API key, no network call — so nothing rewrites them to fit your question.
+        Read it as raw material.</p>
 
-      <p><b>What is real is everything before that.</b> The query is genuinely embedded, genuinely scored against every
-      document, genuinely reranked and filtered. The chunks this page selects are exactly the chunks a production system
-      would select — and those chunks are what get placed into the augmented prompt, alongside your original question,
-      for an LLM to write the answer from.</p>
-
-      <p>That split is the point worth taking away. <b>Retrieval decides what the model is allowed to know.</b> If the
-      wrong chunks arrive here, no model on the other side can rescue the answer — it will write something fluent and
-      confident from the wrong source. Getting this half right is what makes the other half possible.</p>
+        <p><b>Everything before it is real.</b> Your question is embedded into a vector, scored against every chunk,
+        ranked by two searches, filtered, and assembled into a prompt. Those are the exact chunks a production system
+        would hand to a model — and that half decides whether the answer can be right at all. If the wrong chunks
+        arrive here, no model can rescue it.</p>
+      </div>
     </div>
   </header>
 
+  <div class="howto">
+    <span><b>1</b> · Type a question, or pick one below</span><span class="sep">→</span>
+    <span><b>2</b> · Run</span><span class="sep">→</span>
+    <span><b>3</b> · Click any of the eight stages to inspect it</span>
+  </div>
+
   <div class="controls">
-
-    <div class="corpus">
-      <span class="ctrl-label" style="font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:7px;">What is being searched</span>
-      <div class="corpus-tabs">
-        <button class="ctab on" id="tabBuiltin">Built-in corpus · 9 documents</button>
-        <button class="ctab" id="tabMine">My chunks</button>
-      </div>
-      <div class="corpus-note" id="corpusNote">Nine fintech documents, chunked and embedded before you arrived. This is what a real system does — indexing happens once, ahead of any question.</div>
-
-      <div id="pastePanel">
-        <textarea id="chunkInput" spellcheck="false" placeholder='Paste the JSON copied from the chunking simulator, e.g. [{"id":"C01","text":"...","metadata":{"section":"..."},"vector":[...]}]'></textarea>
-        <div class="paste-row">
-          <button class="ghost-btn" id="loadBtn">Load chunks</button>
-          <span class="loadmsg" id="loadMsg">Run the chunking simulator, press "Copy all chunks as JSON", then paste it here.</span>
-        </div>
-      </div>
-    </div>
-
     <div class="control-row">
       <input id="queryInput" type="text" placeholder="Ask something about fintech, e.g. how does open banking work?" maxlength="140" />
       <button id="runBtn">Run pipeline ▶</button>
       <button class="ghost-btn" id="resetBtn">Reset</button>
+      <button class="fail-btn" id="failBtn">⚠ Show me a failure</button>
     </div>
     <div class="chips">
-      <span class="corpus-note" style="width:100%;margin-bottom:2px;">Questions — vector search does the work</span>
+      <span class="chip-group-label" style="width:100%;margin-bottom:2px;">Questions — vector search does the work</span>
       <button class="chip" data-q="How does open banking let me share my data?">open banking data sharing</button>
       <button class="chip" data-q="How do lenders assess credit risk for people without credit history?">credit risk assessment</button>
       <button class="chip" data-q="How fast can money move between bank accounts?">real-time payments</button>
     </div>
     <div class="chips">
-      <span class="corpus-note" style="width:100%;margin-bottom:2px;">Exact terms — watch BM25 carry the result at stage 04</span>
-      <button class="chip" data-q="KYC">KYC</button>
+      <span class="chip-group-label" style="width:100%;margin-bottom:2px;">Rare terms — watch BM25 lift the right chunk at stage 04</span>
+      <button class="chip" data-q="What is KYC?">What is KYC?</button>
       <button class="chip" data-q="instalments">instalments</button>
       <button class="chip" data-q="multi-factor authentication">multi-factor authentication</button>
-      <button class="chip" data-q="Who won the 2019 grand final?">nothing in the corpus</button>
     </div>
   </div>
 
@@ -627,6 +636,18 @@
       <button class="node ai" data-stage="generate" disabled><span class="core"></span><span class="label">07<br>Generate</span></button>
       <button class="node neutral" data-stage="output" disabled><span class="core"></span><span class="label">08<br>Output</span></button>
     </div>
+  </div>
+
+  <div class="failnote" id="failNote">
+    <span class="tag">Failure demo</span>
+    <b>Nothing in these nine documents is about football.</b> At stage 04 you can see BM25 matched no chunks at all —
+    not one contains a single meaningful word from the question. But cosine similarity always ranks something first, so
+    vector search still returned three fintech chunks, and the pipeline built a prompt and produced a confident answer
+    from them.
+    <br><br>
+    This is the most common way a RAG system hallucinates. The model is not lying; it is faithfully answering from
+    whatever it was handed. The guardrail is a <b>similarity threshold</b> — a minimum score below which retrieval
+    returns nothing, so the system can say it does not know instead of inventing.
   </div>
 
   <div class="stage-panel">
@@ -780,10 +801,8 @@
   const RRF_K = 60;
   function rrfPoints(rank){ return rank === null ? 0 : 1 / (RRF_K + rank); }
 
-  // The corpus actually being searched. Starts as the built-in nine; can be replaced by
-  // chunks pasted from the chunking simulator. DOCS / DOC_VECS stay untouched as the default.
-  let activeCorpus = DOC_VECS;
-  let corpusLabel = "built-in";
+  // The corpus being searched. Categories are derived from it once, at load.
+  const activeCorpus = DOC_VECS;
   deriveCats(activeCorpus);
 
   // ---------- compute pipeline ----------
@@ -1052,21 +1071,24 @@
     if(node) node.classList.add("active", "done");
   }
 
-  function runPipeline(){
+  function runPipeline(opts){
+    opts = opts || {};
     const q = document.getElementById("queryInput").value.trim();
     if(!q) {
       document.getElementById("queryInput").focus();
       return;
     }
+    if(!opts.keepNote) hideFailNote();
     state.activeCats = new Set(CATS);
     computeAll(q);
     setRailEnabled(true);
     document.querySelectorAll(".node").forEach(n => n.classList.remove("done","active"));
 
+    const stop = opts.land ? STAGE_ORDER.indexOf(opts.land) + 1 : STAGE_ORDER.length;
     let i = 0;
     document.getElementById("runBtn").disabled = true;
     function step(){
-      if(i >= STAGE_ORDER.length){
+      if(i >= stop){
         document.getElementById("runBtn").disabled = false;
         return;
       }
@@ -1079,7 +1101,7 @@
     step();
   }
 
-  document.getElementById("runBtn").addEventListener("click", runPipeline);
+  document.getElementById("runBtn").addEventListener("click", () => runPipeline());
   document.getElementById("queryInput").addEventListener("keydown", e => { if(e.key === "Enter") runPipeline(); });
 
   document.querySelectorAll(".chip").forEach(chip => {
@@ -1112,24 +1134,30 @@
   }
   function syncKbLabel(){
     const n = activeCorpus.length;
-    const noun = corpusLabel === "built-in" ? "document" : "chunk";
     kbToggle.textContent = kbList.classList.contains("open")
-      ? `▾ Hide the ${n}-${noun} knowledge base`
-      : `▸ View the ${n}-${noun} knowledge base being searched`;
+      ? `▾ Hide the ${n}-document knowledge base`
+      : `▸ View the ${n}-document knowledge base being searched`;
   }
+  const discMore = document.getElementById("discMore");
+  document.getElementById("discToggle").addEventListener("click", function(){
+    discMore.classList.toggle("open");
+    this.textContent = discMore.classList.contains("open") ? "hide ←" : "what that means →";
+  });
+
   kbToggle.addEventListener("click", function(){
     kbList.classList.toggle("open");
     syncKbLabel();
   });
   renderKB();
 
-  // ---------- corpus switching ----------
+  // ---------- pipeline reset ----------
   function clearPipeline(){
     state.computed = false;
     state.currentStage = null;
     state.docScores = [];
     state.topK = [];
-    state.reranked = [];
+    state.bmRanked = [];
+    state.fused = [];
     state.activeCats = new Set(CATS);
     setRailEnabled(false);
     document.querySelectorAll(".node").forEach(n => n.classList.remove("done","active"));
@@ -1139,86 +1167,25 @@
     document.getElementById("runBtn").disabled = false;
   }
 
-  function setCorpus(corpus, label){
-    activeCorpus = corpus;
-    corpusLabel = label;
-    deriveCats(activeCorpus);
-    clearPipeline();
-    renderKB();
-  }
+  // ---------- failure demo ----------
+  const failNote = document.getElementById("failNote");
+  const UNANSWERABLE = "Who won the 2019 grand final?";
 
-  const tabBuiltin = document.getElementById("tabBuiltin"),
-        tabMine    = document.getElementById("tabMine"),
-        pastePanel = document.getElementById("pastePanel"),
-        corpusNote = document.getElementById("corpusNote"),
-        loadMsg    = document.getElementById("loadMsg");
+  function hideFailNote(){ failNote.classList.remove("on"); }
 
-  const BUILTIN_NOTE = "Nine fintech documents, chunked and embedded before you arrived. This is what a real system does — indexing happens once, ahead of any question.";
-  const PASTE_HINT   = 'Run the chunking simulator, press "Copy all chunks as JSON", then paste it here.';
-
-  tabBuiltin.addEventListener("click", () => {
-    tabBuiltin.classList.add("on"); tabMine.classList.remove("on");
-    pastePanel.classList.remove("open");
-    corpusNote.textContent = BUILTIN_NOTE;
-    if(corpusLabel !== "built-in") setCorpus(DOC_VECS, "built-in");
-  });
-
-  tabMine.addEventListener("click", () => {
-    tabMine.classList.add("on"); tabBuiltin.classList.remove("on");
-    pastePanel.classList.add("open");
-    corpusNote.innerHTML = "Your own chunks. The vectors are used exactly as the chunking simulator produced them — nothing is re-embedded here, because embedding happens once at indexing time, not when a question arrives.<br><br><b>Expect this to struggle if every chunk came from one document on one subject.</b> Those chunks share most of their vocabulary, so keyword matching ties and the 24-dimension feature hash used here has no sense of meaning to break the tie with. A real transformer embedding would separate them. That gap is the whole difference between a toy embedder and a production one, and it is easier to see here than to read about.";
-  });
-
-  // Validate pasted chunks. Every failure gets a specific message; nothing fails silently.
-  function parseChunks(raw){
-    if(!raw.trim()) return { error:"Nothing pasted yet." };
-    let data;
-    try { data = JSON.parse(raw); }
-    catch(e){ return { error:"That is not valid JSON. Copy the whole block, including the opening [ and the closing ]." }; }
-    if(!Array.isArray(data)) return { error:"Expected a list of chunks starting with [ — this looks like a single object." };
-    if(!data.length)         return { error:"That list is empty. Run the chunking simulator first, then copy." };
-
-    const out = [];
-    for(let i=0;i<data.length;i++){
-      const c = data[i], n = i + 1;
-      if(!c || typeof c !== "object")           return { error:`Chunk ${n} is not an object.` };
-      if(typeof c.id !== "string" || !c.id)     return { error:`Chunk ${n} has no "id".` };
-      if(typeof c.text !== "string" || !c.text) return { error:`Chunk ${n} ("${c.id}") has no "text".` };
-      if(!Array.isArray(c.vector))              return { error:`Chunk ${n} ("${c.id}") has no "vector" array.` };
-      if(c.vector.length !== EMBED_DIM)         return { error:`Chunk ${n} ("${c.id}") has a vector of length ${c.vector.length}. This page needs ${EMBED_DIM}.` };
-      if(c.vector.some(v => typeof v !== "number" || !isFinite(v)))
-                                                return { error:`Chunk ${n} ("${c.id}") has a vector containing something that is not a number.` };
-      const s = c.metadata && typeof c.metadata.section === "string" ? c.metadata.section.trim() : "";
-      out.push({ id:c.id, cat:(s && s !== "—") ? s : "Uncategorised", text:c.text, vec:c.vector.slice() });
-    }
-    return { chunks: out };
-  }
-
-  document.getElementById("loadBtn").addEventListener("click", () => {
-    const res = parseChunks(document.getElementById("chunkInput").value);
-    if(res.error){
-      loadMsg.className = "loadmsg err";
-      loadMsg.textContent = res.error;
-      return;
-    }
-    setCorpus(res.chunks, "pasted");
-    loadMsg.className = "loadmsg ok";
-    loadMsg.textContent = `Loaded ${res.chunks.length} chunks across ${CATS.length} section${CATS.length===1?"":"s"}. Now ask a question about your own document.`;
-    document.getElementById("queryInput").value = "";
-    document.getElementById("queryInput").focus();
+  document.getElementById("failBtn").addEventListener("click", () => {
+    document.getElementById("queryInput").value = UNANSWERABLE;
+    failNote.classList.add("on");
+    runPipeline({ keepNote:true, land:"output" });
   });
 
   // ---------- reset ----------
   document.getElementById("resetBtn").addEventListener("click", () => {
     document.getElementById("queryInput").value = "";
-    document.getElementById("chunkInput").value = "";
-    loadMsg.className = "loadmsg";
-    loadMsg.textContent = PASTE_HINT;
-    tabBuiltin.classList.add("on"); tabMine.classList.remove("on");
-    pastePanel.classList.remove("open");
-    corpusNote.textContent = BUILTIN_NOTE;
     kbList.classList.remove("open");
-    setCorpus(DOC_VECS, "built-in");
+    hideFailNote();
+    clearPipeline();
+    renderKB();
   });
 
 })();

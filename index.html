@@ -245,7 +245,7 @@
   </div>
 
   <h2 class="sec">The simulators</h2>
-  <p class="sec-sub">Each one exposes the trade-off behind every control, not just the happy path. Every one includes at least one failure case, because the failure is where the understanding shows.</p>
+  <p class="sec-sub">Both show the cost of every setting, not just the happy path. Each has a button that breaks it on purpose.</p>
 
   <div class="cards">
 
@@ -258,6 +258,7 @@
         <li><b>Overlap is rendered as duplicated text</b>, with a live storage-overhead figure</li>
         <li><b>Broken-sentence counter</b> jumps from 0 to 3 the moment you switch to a fixed window</li>
         <li><b>The store row</b> shows vector, text and metadata as three separate things</li>
+        <li><b>A failure button</b> — splits on a fixed word count and breaks three sentences in half</li>
       </ul>
       <div class="card-go">Open simulator →</div>
     </a>
@@ -267,19 +268,18 @@
       <h3>Query &amp; Retrieval</h3>
       <p>Ask a question and step through all eight stages, from raw query to grounded answer, with real cosine similarity at every step.</p>
       <ul>
-        <li><b>Live vector maths</b> — query embedded, scored against all nine documents</li>
-        <li><b>Search "KYC"</b> and watch BM25 rescue the chunk vector search ranked third</li>
-        <li><b>True hybrid search</b> — vector and BM25 both run over every chunk, then merge by Reciprocal Rank Fusion</li>
+        <li><b>True hybrid search</b> — vector and BM25 both run over every chunk, then merge by Reciprocal Rank Fusion. Ask "What is KYC?" and watch BM25 lift the right chunk from third to first</li>
         <li><b>Metadata filtering</b> you can toggle to watch the shortlist change</li>
         <li><b>The assembled prompt</b>, colour-coded into system, context and question</li>
+        <li><b>A failure button</b> — asks a question the documents cannot answer, and it answers anyway</li>
       </ul>
       <div class="card-go">Open simulator →</div>
     </a>
 
   </div>
 
-  <h2 class="sec">Four things that are easy to get wrong</h2>
-  <p class="sec-sub">These are the corrections that actually changed how I think about the pipeline. Each one is demonstrated in a simulator above rather than asserted here.</p>
+  <h2 class="sec">What I got wrong</h2>
+  <p class="sec-sub">Four things I had wrong before I built this. Each one is demonstrated in a simulator above rather than asserted here.</p>
 
   <div class="mis">
     <div class="mis-cell l">

@@ -21,23 +21,29 @@ These simulators run real arithmetic — genuine cosine similarity, genuine keyw
 ### 1. Chunking and Indexing
 [Open](https://singla-rajat.github.io/RAG-and-Evals/chunking-simulator.html)
 
-Paste any document, choose a splitting strategy, set chunk size and overlap, and watch the text become rows in a vector store.
+**1 · Pick a document → 2 · Set size, overlap and strategy → 3 · Run, then click any stage to inspect it**
+
+This is the step that happens before anyone asks a question. A RAG system cannot search documents directly — they have to be split, embedded and stored first. Paste any document, choose a splitting strategy, set chunk size and overlap, and watch the text become rows in a vector store.
 
 - Three strategies: fixed window, sentence-aware, structure-aware
 - Overlap is drawn as duplicated text, with a live storage-overhead figure
 - A broken-sentence counter that jumps from 0 to 3 the moment you switch to a fixed window
 - The store row shown as three separate things: vector, text, and metadata
+- **Show me a failure** — splits on a fixed word count and breaks three sentences in half
 
 ### 2. Query and Retrieval
 [Open](https://singla-rajat.github.io/RAG-and-Evals/retrieval-simulator.html)
 
+**1 · Type a question, or pick one below → 2 · Run → 3 · Click any of the eight stages to inspect it**
+
 Ask a question and step through all eight stages, from raw query to grounded answer.
 
 - The query is embedded and scored against every document, live
-- True hybrid search — vector similarity and BM25 both run over the whole corpus, then merge by Reciprocal Rank Fusion. Search `KYC` and watch BM25 lift the right chunk from third place to first
+- True hybrid search — vector similarity and BM25 both run over the whole corpus, then merge by Reciprocal Rank Fusion. Ask `What is KYC?` and watch BM25 lift the right chunk from third place to first
 - An IDF table showing why BM25 ranked things the way it did: the rarer a term is across the corpus, the more a match on it is worth
 - Metadata filters you can toggle to watch the shortlist change
 - The assembled prompt, colour-coded into system, context, and question
+- **Show me a failure** — asks a question the nine documents cannot answer, and watches the system answer it anyway
 
 ---
 
@@ -58,15 +64,13 @@ These are the corrections that changed how I think about the pipeline. Each one 
 
 Plain HTML, CSS, and JavaScript in three self-contained files. No framework, no dependencies beyond Google Fonts.
 
-Embeddings use **feature hashing** — a real technique, but far smaller and cruder than a transformer embedding model. It was chosen so the vector maths stays genuine and inspectable without an API key. Both simulators share the same `embed()` function, so numbers are comparable across them, and chunks produced by the first can be pasted straight into the second.
+Embeddings use **feature hashing** — a real technique, but far cruder than a trained embedding model. It was chosen so the vector maths stays genuine and inspectable without an API key. Both simulators share the same `embed()` function, so the numbers are comparable across them.
 
 Generation is templated, not a live model call, and is labelled as such wherever it appears.
 
 ## What this cannot show
 
-Both simulators state their own limits on the page rather than quietly faking things. The two that matter:
-
-1. **There is no LLM call.** The final answer is stitched together from the retrieved chunks, not written. It will not be phrased to fit your question. What is real is everything before that — the chunks selected here are exactly the chunks a production system would put into the prompt.
-2. **A 24-dimension feature hash has no sense of meaning.** It matches tokens, not ideas, so it struggles when every chunk covers the same subject and shares the same vocabulary. A transformer embedding separates them. That gap is the difference between a toy embedder and a production one, and it is easier to see than to read about.
+1. **There is no LLM.** The final answer is the retrieved chunks stitched together, not written. Everything before it — embedding, search, ranking, filtering, building the prompt — is real.
+2. **The embedding is a stand-in, not a trained model.** It is enough to show how the maths works and why the pipeline is shaped this way. It cannot show a real model's sense of meaning, so paraphrased questions do worse here than they would in production.
 
 A demo that does not state its limits is not worth trusting.
