@@ -152,7 +152,7 @@
     </p>
   </header>
 
-  <h2 class="sec">How RAG works</h2>
+  <h2 class="sec">What happens, in order</h2>
   <p class="sec-sub">
     Indexing happens once, before anyone asks anything. Retrieval happens every time someone asks. Everything above
     the dividing line is done before a user exists; everything below it runs while they wait.
@@ -319,20 +319,11 @@
     </div>
   </div>
 
-  <div class="callout">
+  <div class="callout" style="border-left-color:var(--algo); margin-top:34px;">
     <b>Retrieval decides what the model is allowed to know.</b> Everything the answer can possibly contain was chosen
-    before the model saw a single word. If the wrong chunks are selected, no model on the other side can rescue the
-    answer — it will write something fluent and confident from the wrong source. That is why both simulators here stop
-    at the prompt: getting this half right is what makes the other half possible.
+    before the model saw a single word. That is why both simulators here stop at the prompt — the half they cover is
+    the half that decides whether the answer can be right at all.
   </div>
-
-  <footer>
-    Built as a learning artefact. Both simulators run entirely in the browser using a <b>feature-hashing embedding</b>
-    — a real technique, but far smaller and cruder than a transformer embedding model, chosen so the vector maths stays
-    genuine and inspectable without an API key. There is no LLM call anywhere here: generation is templated, and it is
-    labelled as such at the point of use. Where a simulator cannot show something honestly, it says so on the page
-    rather than quietly faking it.
-  </footer>
 
 </div>
 </body>

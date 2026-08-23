@@ -310,6 +310,7 @@
     padding:22px;
     border-right:1px solid var(--border);
     background:var(--panel-2);
+    min-width:0;
   }
   @media (max-width: 720px){
     .stage-info{ border-right:none; border-bottom:1px solid var(--border); }
@@ -335,11 +336,23 @@
   .stage-info p{
     font-size:13.5px;
     color:var(--muted);
-    margin:0;
+    margin:0 0 12px;
   }
+  .stage-info .pin{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11.5px;
+    color:var(--text);
+    border-left:2px solid var(--algo);
+    padding-left:10px;
+    line-height:1.55;
+  }
+  /* min-width:0 lets the 1fr grid column shrink. Without it a grid item's minimum
+     size is its content, so a wide table or grid row forces the whole panel wider
+     than the viewport and neighbouring text gets clipped instead of wrapping. */
   .stage-viz{
     padding:22px;
     font-size:13.5px;
+    min-width:0;
   }
   .empty-state{
     color:var(--muted);
@@ -571,7 +584,7 @@
     <a class="homelink" href="index.html">← Home</a>
     <div class="eyebrow">RAG · Retrieval</div>
     <h1>Query &amp; Retrieval Simulator</h1>
-    <p>Type a question, run it through the pipeline, and watch each stage compute its output live — real cosine similarity, real keyword scoring, no black boxes. The documents were chunked and embedded ahead of time. Two searches run over every chunk — vector similarity and BM25 — and their results are merged.</p>
+    <p>Nine fintech documents, already chunked and embedded. Two searches run over every one of them — vector similarity and BM25 — and their results are merged before anything reaches the prompt. Real cosine similarity, real keyword scoring, no black boxes.</p>
 
     <div class="disclaimer">
       <div class="disc-sum">
@@ -699,14 +712,30 @@
   }
 
   const STAGE_META = {
-    query:    { tag:"neutral", label:"Assembly", title:"01 · Raw query",           desc:"This is exactly what you typed. Nothing computational happens yet — it's just the raw input, tokenized for reference." },
-    embed:    { tag:"ai",      label:"AI-driven", title:"02 · Query embedding",     desc:"The query is converted into a dense numeric vector. In production this is a trained transformer embedding model; here it's a simplified feature-hashing stand-in so the math stays real and visible." },
-    search:   { tag:"algo",    label:"Algorithmic", title:"03 · Vector similarity search", desc:"Cosine similarity between the query vector and every document vector in the store. No model call — just arithmetic. This is one of two searches; it runs over the whole corpus, and BM25 runs over the whole corpus separately." },
-    rerank:   { tag:"algo",    label:"Algorithmic", title:"04 · BM25 and fusion", desc:"BM25 searches the same chunks by exact word match, weighting rare terms most. It runs over the entire corpus, not over the vector results — the point is to catch chunks vector search missed. The two ranked lists are then merged by position using Reciprocal Rank Fusion." },
-    filter:   { tag:"algo",    label:"Algorithmic", title:"05 · Metadata filtering", desc:"Documents are filtered by category metadata before they're allowed into the prompt. Toggle categories below to see the shortlist change." },
-    augment:  { tag:"neutral", label:"Assembly", title:"06 · Prompt augmentation", desc:"The surviving chunks and the original query are assembled into one prompt. No intelligence here — just string construction." },
-    generate: { tag:"ai",      label:"AI-driven", title:"07 · Generation", desc:"The augmented prompt would be sent to an LLM. This box simulates that output by stitching the retrieved chunks together — clearly not a live model call." },
-    output:   { tag:"neutral", label:"Assembly", title:"08 · Final output", desc:"What actually reaches the user: an answer plus the sources it was grounded in." }
+    query:    { tag:"neutral", label:"Assembly", title:"01 · Raw query",
+      desc:"This is exactly what you typed. Nothing computational happens yet — it's just the raw input, tokenized for reference.",
+      pin:"Nothing is computed yet. What you typed is the only input the whole pipeline gets." },
+    embed:    { tag:"ai", label:"AI-driven", title:"02 · Query embedding",
+      desc:"The query is converted into a vector by an embedding model. In production that is a trained model; here it is a simplified feature-hashing stand-in, so the maths stays real and visible.",
+      pin:"The same model that embedded the documents. A different one here would produce vectors that cannot be compared." },
+    search:   { tag:"algo", label:"Algorithmic", title:"03 · Vector similarity search",
+      desc:"Cosine similarity between the query vector and every document vector in the store. No model call — just arithmetic. This is one of two searches; BM25 runs over the same chunks separately.",
+      pin:"No model call. Just arithmetic over vectors that already existed before you asked." },
+    rerank:   { tag:"algo", label:"Algorithmic", title:"04 · BM25 and fusion",
+      desc:"BM25 searches the same chunks by exact word match, weighting rare terms most. It runs over the entire corpus, not over the vector results — the point is to catch chunks vector search missed. The two ranked lists are then merged by position using Reciprocal Rank Fusion.",
+      pin:"Two searches, not one search then a filter. BM25 can surface a chunk vector search never even saw." },
+    filter:   { tag:"algo", label:"Algorithmic", title:"05 · Metadata filtering",
+      desc:"Documents are filtered by category metadata before they're allowed into the prompt. Toggle categories below to see the shortlist change.",
+      pin:"Filtering after retrieval can leave you with nothing. Most production systems filter before searching instead." },
+    augment:  { tag:"neutral", label:"Assembly", title:"06 · Prompt augmentation",
+      desc:"The surviving chunks and the original query are assembled into one prompt. No intelligence here — just string construction.",
+      pin:"No intelligence here at all. This is string construction, and it is the A in RAG." },
+    generate: { tag:"ai", label:"AI-driven", title:"07 · Generation",
+      desc:"The augmented prompt would be sent to an LLM. This box simulates that output by stitching the retrieved chunks together — clearly not a live model call.",
+      pin:"The only step that would cost money in production, and the only one faked here." },
+    output:   { tag:"neutral", label:"Assembly", title:"08 · Final output",
+      desc:"What actually reaches the user: an answer plus the sources it was grounded in.",
+      pin:"Sources are shown because a grounded answer you cannot check is just a confident answer." }
   };
 
   const STAGE_ORDER = ["query","embed","search","rerank","filter","augment","generate","output"];
@@ -892,6 +921,7 @@
       <span class="stage-tag ${meta.tag}">${meta.label}</span>
       <h2>${meta.title}</h2>
       <p>${meta.desc}</p>
+      <div class="pin">${meta.pin}</div>
     `;
   }
 

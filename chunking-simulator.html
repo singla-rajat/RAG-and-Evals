@@ -314,6 +314,7 @@
     padding:22px;
     border-right:1px solid var(--border);
     background:var(--panel-2);
+    min-width:0;
   }
   @media (max-width: 720px){
     .stage-info{ border-right:none; border-bottom:1px solid var(--border); }
@@ -341,7 +342,10 @@
     padding-left:10px;
     line-height:1.55;
   }
-  .stage-viz{ padding:22px; font-size:13.5px; }
+  /* min-width:0 lets the 1fr grid column shrink. Without it a grid item's minimum
+     size is its content, so the 660px table forces the whole panel wider than the
+     viewport and the sibling callouts get clipped instead of wrapping. */
+  .stage-viz{ padding:22px; font-size:13.5px; min-width:0; }
   .empty-state{
     color:var(--muted);
     font-family:'IBM Plex Mono', monospace;
@@ -556,7 +560,7 @@
     <a class="homelink" href="index.html">← Home</a>
     <div class="eyebrow">RAG · Indexing</div>
     <h1>Chunking &amp; Indexing Simulator</h1>
-    <p>Paste any document, choose a splitting strategy, and set chunk size and overlap. Watch the text get cut, embedded into vectors, and written into a vector store — with the real cost of every knob visible as you turn it.</p>
+    <p>Watch a document get cut into chunks, turned into vectors, and written into a store — and see what each setting costs you before you commit to it.</p>
 
     <div class="disclaimer">
       <p><b>This happens before anyone asks a question.</b> A RAG system cannot search your documents directly. They
@@ -646,7 +650,7 @@
   </div>
 
   <footer>
-    Chunk size is measured in <b>words</b> for legibility; the token estimate uses the common ≈1.3 tokens-per-word ratio for English prose. Embeddings use a simplified feature-hashing trick — a real technique, but far smaller and cruder than a transformer embedding model — so the vector maths is genuine and runs entirely in your browser. No API key, no network calls. The 24 dimensions here stand in for the 768–3072 a production model would produce.
+    Chunk size is measured in <b>words</b> for legibility; the token estimate uses the common ≈1.3 tokens-per-word ratio for English prose. Embeddings use a simplified feature-hashing trick — a real technique, but far smaller and cruder than a transformer embedding model — so the vector maths is genuine and runs entirely in your browser. No API key, no network calls. A real embedding model produces a much longer list of numbers than the 24 used here. The maths is identical; the longer list just carries more meaning.
   </footer>
 
 </div>
@@ -829,7 +833,7 @@ If data stops arriving, first check the integration status light on the dashboar
       desc:"The resulting chunks, with overlapping words highlighted. Overlap exists so an idea that straddles a boundary still appears whole in at least one chunk.",
       pin:"Overlap is duplicated storage. You pay for it in index size and retrieval noise, so it buys context — it is not free." },
     embed:  { tag:"ai", label:"AI-driven", title:"04 · Embed",
-      desc:"Each chunk is converted into a dense numeric vector by an embedding model. This is the only model call in the whole indexing phase.",
+      desc:"Each chunk is converted into a vector by an embedding model. This is the only model call in the whole indexing phase.",
       pin:"Whatever model you use here, you must use the same one at query time. Mismatched models produce incomparable vectors and retrieval returns noise." },
     store:  { tag:"neutral", label:"Assembly", title:"05 · Vector store",
       desc:"Each row written to the database. Note what a row actually holds: the vector, the original chunk text, and the metadata.",

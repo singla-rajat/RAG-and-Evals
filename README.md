@@ -47,9 +47,9 @@ Ask a question and step through all eight stages, from raw query to grounded ans
 
 ---
 
-## Four things that are easy to get wrong
+## What I got wrong
 
-These are the corrections that changed how I think about the pipeline. Each one is demonstrated in a simulator rather than asserted.
+Four things I had wrong before I built this. Each one is demonstrated in a simulator rather than asserted here.
 
 | The intuition | What actually happens |
 |---|---|
