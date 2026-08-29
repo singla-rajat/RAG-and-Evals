@@ -71,6 +71,4 @@ Generation is templated, not a live model call, and is labelled as such wherever
 ## What this cannot show
 
 1. **There is no LLM.** The final answer is the retrieved chunks stitched together, not written. Everything before it — embedding, search, ranking, filtering, building the prompt — is real.
-2. **The embedding is a stand-in, not a trained model.** It is enough to show how the maths works and why the pipeline is shaped this way. It cannot show a real model's sense of meaning, so paraphrased questions do worse here than they would in production.
-
-A demo that does not state its limits is not worth trusting.
+2. **The embedding is a stand-in, not a trained model.** It is enough to show how the maths works and why the pipeline is shaped this way. It cannot show a real model's sense of meaning, so paraphrased questions do worse here than they would in real.
